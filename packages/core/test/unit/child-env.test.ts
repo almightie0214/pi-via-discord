@@ -1,0 +1,213 @@
+import type { Config } from "@pi-discord/config";
+import { type CommitAuthorBuilder, createCommitAuthorBuilder } from "@pi-discord/git";
+import type { BuildEnvOptions, PlatformAdapter } from "@pi-discord/platform";
+import { describe, expect, it } from "vitest";
+import { CHILD_ENV_BLOCK_PATTERNS, createChildEnvBuilder } from "../../src/job-runtime/index.js";
+
+function fakePlatform(): PlatformAdapter {
+  // Only `buildChildEnv` is exercised; the rest is left unset to fail loudly
+  // if the env-builder regresses to depend on a method it shouldn't need.
+  return {
+    buildChildEnv(opts: BuildEnvOptions) {
+      return { ...opts.baseEnv, ...opts.inject };
+    },
+  } as unknown as PlatformAdapter;
+}
+
+function fakeConfig(
+  over: Partial<{
+    providerEnvAllow: string[];
+    childEnvExtraAllow: string[];
+    protectedBranches: string[];
+  }> = {},
+): Config {
+  return {
+    pi: {
+      providerEnvAllow: over.providerEnvAllow ?? [],
+    },
+    runtime: {
+      childEnvExtraAllow: over.childEnvExtraAllow ?? [],
+    },
+    git: {
+      protectedBranches: over.protectedBranches ?? ["main"],
+    },
+  } as unknown as Config;
+}
+
+function fakeCommitAuthor(): CommitAuthorBuilder {
+  return createCommitAuthorBuilder({
+    mode: "user",
+    botIdentity: { name: "bot", email: "bot@x" },
+    discordUserMapping: {},
+    trailer: { enabled: false },
+  });
+}
+
+const buildArgs = {
+  workspaceId: "ws-1",
+  jobId: "job-1",
+  requestedBy: "u-1",
+  projectRepoPath: "/repo",
+  worktreePath: "/worktree",
+};
+
+const PI_CHILD_HOME = "/tmp/pi-child-home";
+
+describe("ChildEnvBuilder — BLOCK pattern coverage", () => {
+  for (const re of CHILD_ENV_BLOCK_PATTERNS) {
+    // Each pattern gets a fixture key designed to match it.
+    const sample = sampleFor(re);
+    it(`strips ${sample} (pattern ${re})`, () => {
+      const builder = createChildEnvBuilder({
+        platform: fakePlatform(),
+        config: fakeConfig(),
+        commitAuthor: fakeCommitAuthor(),
+        piChildHome: PI_CHILD_HOME,
+        sourceEnv: {
+          PATH: "/bin",
+          [sample]: "leaked-secret",
+        },
+      });
+      const env = builder.build(buildArgs);
+      expect(env[sample]).toBeUndefined();
+    });
+  }
+});
+
+describe("ChildEnvBuilder — explicit env handling", () => {
+  it("does not leak DISCORD_TOKEN", () => {
+    const builder = createChildEnvBuilder({
+      platform: fakePlatform(),
+      config: fakeConfig(),
+      commitAuthor: fakeCommitAuthor(),
+      piChildHome: PI_CHILD_HOME,
+      sourceEnv: {
+        PATH: "/bin",
+        DISCORD_TOKEN: "leaked",
+      },
+    });
+    const env = builder.build(buildArgs);
+    expect(env.DISCORD_TOKEN).toBeUndefined();
+  });
+
+  it("does not leak any *_API_KEY by default", () => {
+    const builder = createChildEnvBuilder({
+      platform: fakePlatform(),
+      config: fakeConfig(),
+      commitAuthor: fakeCommitAuthor(),
+      piChildHome: PI_CHILD_HOME,
+      sourceEnv: {
+        PATH: "/bin",
+        OPENAI_API_KEY: "sk-leaked",
+        ANTHROPIC_API_KEY: "ant-leaked",
+        GOOGLE_API_KEY: "g-leaked",
+      },
+    });
+    const env = builder.build(buildArgs);
+    expect(env.OPENAI_API_KEY).toBeUndefined();
+    expect(env.ANTHROPIC_API_KEY).toBeUndefined();
+    expect(env.GOOGLE_API_KEY).toBeUndefined();
+  });
+
+  it("does NOT smuggle external PI_DISCORD_* through the parent env", () => {
+    const builder = createChildEnvBuilder({
+      platform: fakePlatform(),
+      config: fakeConfig(),
+      commitAuthor: fakeCommitAuthor(),
+      piChildHome: PI_CHILD_HOME,
+      sourceEnv: {
+        PATH: "/bin",
+        PI_DISCORD_FOO: "smuggled",
+      },
+    });
+    const env = builder.build(buildArgs);
+    expect(env.PI_DISCORD_FOO).toBeUndefined();
+  });
+
+  it("injects PI_DISCORD_* identity fields", () => {
+    const builder = createChildEnvBuilder({
+      platform: fakePlatform(),
+      config: fakeConfig(),
+      commitAuthor: fakeCommitAuthor(),
+      piChildHome: PI_CHILD_HOME,
+      sourceEnv: { PATH: "/bin" },
+    });
+    const env = builder.build(buildArgs);
+    expect(env.PI_DISCORD_WORKSPACE_ID).toBe("ws-1");
+    expect(env.PI_DISCORD_JOB_ID).toBe("job-1");
+    expect(env.PI_DISCORD_WORKTREE).toBe("/worktree");
+    expect(env.PI_DISCORD_PROJECT_REPO).toBe("/repo");
+    expect(env.PI_DISCORD_REQUESTED_BY).toBe("u-1");
+    expect(env.PI_DISCORD_PROTECTED_BRANCHES).toBe(JSON.stringify(["main"]));
+  });
+
+  it("provider env stays blocked unless allowlisted AND added to childEnvExtraAllow", () => {
+    const builderBlocked = createChildEnvBuilder({
+      platform: fakePlatform(),
+      config: fakeConfig({ providerEnvAllow: ["OPENAI_API_KEY"] }),
+      commitAuthor: fakeCommitAuthor(),
+      piChildHome: PI_CHILD_HOME,
+      sourceEnv: {
+        PATH: "/bin",
+        OPENAI_API_KEY: "sk-x",
+      },
+    });
+    const env1 = builderBlocked.build(buildArgs);
+    expect(env1.OPENAI_API_KEY).toBeUndefined();
+
+    const builderAllowed = createChildEnvBuilder({
+      platform: fakePlatform(),
+      config: fakeConfig({
+        providerEnvAllow: ["OPENAI_API_KEY"],
+        childEnvExtraAllow: ["OPENAI_API_KEY"],
+      }),
+      commitAuthor: fakeCommitAuthor(),
+      piChildHome: PI_CHILD_HOME,
+      sourceEnv: {
+        PATH: "/bin",
+        OPENAI_API_KEY: "sk-x",
+      },
+    });
+    const env2 = builderAllowed.build(buildArgs);
+    expect(env2.OPENAI_API_KEY).toBe("sk-x");
+  });
+
+  it("preserves PATH and TZ but overrides HOME (DCR-004)", () => {
+    const builder = createChildEnvBuilder({
+      platform: fakePlatform(),
+      config: fakeConfig(),
+      commitAuthor: fakeCommitAuthor(),
+      piChildHome: PI_CHILD_HOME,
+      sourceEnv: {
+        PATH: "/bin:/usr/bin",
+        HOME: "/home/u",
+        TZ: "UTC",
+      },
+    });
+    const env = builder.build(buildArgs);
+    expect(env.PATH).toBe("/bin:/usr/bin");
+    expect(env.TZ).toBe("UTC");
+    // HOME is overridden to piChildHome to defeat pi's ~/.pi/agent/extensions
+    // auto-discovery even if --no-extensions is bypassed.
+    expect(env.HOME).toBe(PI_CHILD_HOME);
+  });
+});
+
+function sampleFor(re: RegExp): string {
+  // Construct a key that will be matched by the given regex.
+  const src = re.source;
+  // Patterns starting with ^ have an exact prefix.
+  if (src.startsWith("^") && src.endsWith("_")) {
+    return `${src.slice(1, -1)}_X`;
+  }
+  if (src.startsWith("^") && src.endsWith("$")) {
+    return src.slice(1, -1);
+  }
+  if (src.startsWith("^")) {
+    return `${src.slice(1)}_X`;
+  }
+  if (src.endsWith("$")) {
+    return `X_${src.slice(0, -1)}`;
+  }
+  return `X_${src}_X`;
+}

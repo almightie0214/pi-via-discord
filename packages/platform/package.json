@@ -1,0 +1,26 @@
+{
+  "name": "@pi-discord/platform",
+  "version": "0.0.0",
+  "private": true,
+  "type": "module",
+  "license": "MIT",
+  "main": "./dist/index.js",
+  "types": "./dist/index.d.ts",
+  "exports": {
+    ".": {
+      "types": "./dist/index.d.ts",
+      "import": "./dist/index.js"
+    }
+  },
+  "files": ["dist", "native"],
+  "scripts": {
+    "build": "tsup && node ../../scripts/build-supervisor.mjs",
+    "dev": "tsup --watch",
+    "test": "vitest run",
+    "typecheck": "tsc --noEmit"
+  },
+  "dependencies": {
+    "@pi-discord/types": "*",
+    "execa": "^9.5.0"
+  }
+}

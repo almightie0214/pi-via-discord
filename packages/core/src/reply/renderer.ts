@@ -1,0 +1,672 @@
+// docs/09-reply-render-spec.md §4.1 – §4.13.
+
+import type { Config } from "@pi-discord/config";
+import type { Logger, MetricsRegistry } from "@pi-discord/observability";
+import { type CompiledPatternSet, redactString } from "@pi-discord/redaction";
+import { buildAllowedMentions } from "./mentions.js";
+import type { OutboxService, SentInfo } from "./outbox.js";
+import { renderToolTrace } from "./tool-trace.js";
+import type { AttributionInfo, JobFinalStatus, JobLane, ReplyState, TextSection } from "./types.js";
+
+export interface ReplyUiFireAndForgetRequest {
+  readonly type: "extension_ui_request";
+  readonly id: string;
+  readonly method: string;
+  readonly [key: string]: unknown;
+}
+
+export interface ReplyRenderer {
+  begin(opts: {
+    jobId: string;
+    workspaceId: string;
+    threadId: string;
+    requestedBy: string;
+    requestedByMention: string;
+    triggerMessageId: string | null;
+    lane: JobLane;
+  }): void;
+  appendTextDelta(jobId: string, delta: string): void;
+  appendToolStart(
+    jobId: string,
+    entry: {
+      toolCallId: string;
+      toolName: string;
+      argsSummary: string;
+    },
+  ): void;
+  appendToolFinish(
+    jobId: string,
+    entry: {
+      toolCallId: string;
+      toolName: string;
+      durationMs: number;
+      ok: boolean;
+      resultPreview: string;
+    },
+  ): void;
+  appendToolBlocked(
+    jobId: string,
+    entry: { toolCallId: string; toolName: string; reason: string },
+  ): void;
+  appendThinking(jobId: string, delta: string): void;
+  appendAutoRetry(
+    jobId: string,
+    info: {
+      reason: string;
+      attempt: number;
+      ended?: boolean;
+      ok?: boolean;
+    },
+  ): void;
+  /**
+   * Signal that an approval interaction has been resolved by the user.
+   * The next `appendTextDelta` call will start a fresh continuation
+   * message rather than editing the current in-progress one — so pi's
+   * post-approval output flows BELOW the approval prompt in chat,
+   * eliminating the "scroll up to see what pi said" friction.
+   * No-op if no state exists for the job.
+   */
+  noteApprovalDecided(jobId: string): void;
+  handleUiFireAndForget(jobId: string, request: ReplyUiFireAndForgetRequest): void;
+  finalize(jobId: string, opts: { status: JobFinalStatus; exitCode: number | null }): Promise<void>;
+  renderReadSnapshot(opts: {
+    workspaceId: string;
+    threadId: string;
+    requestedBy: string;
+    contentText: string;
+    activeMutateJobId: string | null;
+  }): { payload: Record<string, unknown> };
+  notifySent(outboxRowId: string, sentInfo: SentInfo): void;
+  notifyEditFailed(jobId: string, lastError: string): void;
+  getState(jobId: string): ReplyState | null;
+  /** Test helper — force an immediate flush bypassing the coalesce window. */
+  flushNow(jobId: string): Promise<void>;
+}
+
+export interface CreateReplyRendererOptions {
+  readonly config: Config;
+  readonly logger: Logger;
+  readonly metrics: MetricsRegistry;
+  readonly redaction: CompiledPatternSet;
+  readonly outbox: OutboxService;
+}
+
+export function createReplyRenderer(opts: CreateReplyRendererOptions): ReplyRenderer {
+  const { config, logger, metrics, redaction, outbox } = opts;
+  const coalesce = config.reply.coalesce;
+
+  const states = new Map<string, ReplyState>();
+  const coalesceTimers = new Map<string, NodeJS.Timeout>();
+
+  function nativeTimestamp(
+    epochMs: number,
+    style: "R" | "f" | "F" | "D" | "t" | "T" = "t",
+  ): string {
+    return `<t:${Math.floor(epochMs / 1000)}:${style}>`;
+  }
+
+  function applyRedaction(text: string): string {
+    try {
+      return redactString(text, redaction);
+    } catch (err) {
+      logger.warn({ err }, "redaction threw; substituting placeholder");
+      return "[OUTPUT BLOCKED]";
+    }
+  }
+
+  function allText(state: ReplyState): string {
+    return state.textSections.map((s) => s.text).join("\n\n");
+  }
+
+  function formatInProgressText(state: ReplyState, accumulated: string): string {
+    const parts: string[] = [];
+    parts.push(
+      `▶ ${state.attribution.requestedByMention} · ${nativeTimestamp(state.startedAt, "t")}`,
+    );
+    const trimmed = accumulated.trim();
+    if (trimmed.length > 0) {
+      parts.push("");
+      parts.push(trimmed);
+    }
+    if (state.toolTrace.length > 0) {
+      parts.push("");
+      parts.push(renderToolTrace(state.toolTrace));
+    }
+    if (state.notifications.length > 0) {
+      parts.push("");
+      parts.push(state.notifications.map((n) => `ⓘ ${n.text}`).join("\n"));
+    }
+    parts.push("");
+    parts.push(`_in progress · ${nativeTimestamp(Date.now(), "t")}_`);
+    return applyRedaction(parts.join("\n"));
+  }
+
+  function buildFinalSummary(
+    _state: ReplyState,
+    status: JobFinalStatus,
+    exitCode: number | null,
+  ): string {
+    const ts = nativeTimestamp(Date.now(), "t");
+    switch (status) {
+      case "success":
+        return `✅ Done · ${ts}`;
+      case "failed":
+        return `❌ Failed (exit ${exitCode ?? "?"}) · ${ts}`;
+      case "cancelled":
+        return `🚫 Cancelled · ${ts}`;
+      case "timed_out":
+        return `⏱ Timed out · ${ts}`;
+    }
+  }
+
+  function formatFinalText(
+    state: ReplyState,
+    summary: string,
+  ): { primary: string; overflow: string | null } {
+    const parts: string[] = [];
+    parts.push(
+      `▶ ${state.attribution.requestedByMention} · ${nativeTimestamp(state.startedAt, "t")}`,
+    );
+    const trimmed = allText(state).trim();
+    if (trimmed.length > 0) {
+      parts.push("");
+      parts.push(trimmed);
+    }
+    if (state.toolTrace.length > 0) {
+      parts.push("");
+      parts.push(renderToolTrace(state.toolTrace));
+    }
+    if (state.notifications.length > 0) {
+      parts.push("");
+      parts.push(state.notifications.map((n) => `ⓘ ${n.text}`).join("\n"));
+    }
+    parts.push("");
+    parts.push(`_${summary}_`);
+
+    const joined = parts.join("\n");
+    if (joined.length <= 2000) {
+      return { primary: applyRedaction(joined), overflow: null };
+    }
+    const splitAt = findSplitPoint(joined, 1900);
+    const overflow = joined.slice(splitAt);
+    const primaryText = `${joined.slice(0, splitAt)}\n\n_↓ continued_`;
+    return {
+      primary: applyRedaction(primaryText),
+      overflow: applyRedaction(overflow),
+    };
+  }
+
+  function findSplitPoint(text: string, hardLimit: number): number {
+    if (text.length <= hardLimit) return text.length;
+    const para = text.lastIndexOf("\n\n", hardLimit);
+    if (para > hardLimit * 0.5) return para;
+    const lf = text.lastIndexOf("\n", hardLimit);
+    if (lf > hardLimit * 0.5) return lf;
+    const space = text.lastIndexOf(" ", hardLimit);
+    if (space > hardLimit * 0.5) return space;
+    return hardLimit;
+  }
+
+  function attachSentCallback(
+    state: ReplyState,
+    outboxRowId: string,
+    role: "primary_initial" | "edit" | "continuation",
+  ): void {
+    outbox.registerSentCallback(outboxRowId, (info: SentInfo) => {
+      if (role === "primary_initial") {
+        state.primaryMessageId = info.discordMessageId;
+      } else if (role === "continuation") {
+        state.continuationMessageIds.push(info.discordMessageId);
+        // continuation becomes the new in-progress target for subsequent
+        // edit coalescing (spec §4.3 trailing note).
+        state.primaryMessageId = info.discordMessageId;
+      }
+      // edit role: no state mutation needed.
+    });
+  }
+
+  function scheduleCoalesceFlush(jobId: string): void {
+    const existing = coalesceTimers.get(jobId);
+    if (existing !== undefined) clearTimeout(existing);
+    const timer = setTimeout(
+      () =>
+        flushCoalesce(jobId).catch((err) => logger.error({ err, jobId }, "coalesce flush failed")),
+      coalesce.maxBufferMs,
+    );
+    coalesceTimers.set(jobId, timer);
+
+    const state = states.get(jobId);
+    if (state === undefined || state.primaryMessageId === null) return;
+
+    const now = Date.now();
+    if (state.lastEditAt === null || now - state.lastEditAt >= coalesce.minIntervalMs) {
+      void flushCoalesce(jobId).catch((err) =>
+        logger.error({ err, jobId }, "coalesce immediate flush failed"),
+      );
+    }
+  }
+
+  async function flushCoalesce(jobId: string): Promise<void> {
+    const state = states.get(jobId);
+    if (state === undefined || state.status === "finalized") return;
+    if (state.primaryMessageId === null) return;
+
+    const fullText = formatInProgressText(state, allText(state));
+
+    if (fullText.length >= coalesce.continuationThreshold) {
+      splitToContinuation(state);
+      return;
+    }
+
+    const allowedMentions = buildAllowedMentions({
+      allowedUsers: [state.attribution.requestedBy],
+    });
+    const row = outbox.enqueue({
+      threadId: state.threadId,
+      kind: "continuation",
+      refId: state.jobId,
+      payload: {
+        refKind: "edit_in_progress",
+        targetMessageId: state.primaryMessageId,
+        jobId: state.jobId,
+        text: fullText,
+        attribution: state.attribution,
+        allowedMentions,
+      },
+    });
+    attachSentCallback(state, row.id, "edit");
+    state.lastEditAt = Date.now();
+    metrics.counter("reply.edit_enqueued_total", { lane: state.lane }).inc();
+  }
+
+  function splitToContinuation(state: ReplyState): void {
+    const accumulated = allText(state);
+    const inProgress = formatInProgressText(state, accumulated);
+    const splitAt = findSplitPoint(inProgress, coalesce.continuationThreshold);
+    const primaryPart = inProgress.slice(0, splitAt);
+    const continuationPart = inProgress.slice(splitAt);
+
+    const finalizedPrimary = `${primaryPart.replace(/_in progress.*$/m, "").trim()}\n\n_↓ continued_`;
+    const allowedMentions = buildAllowedMentions({
+      allowedUsers: [state.attribution.requestedBy],
+    });
+
+    if (state.primaryMessageId !== null) {
+      const editRow = outbox.enqueue({
+        threadId: state.threadId,
+        kind: "continuation",
+        refId: state.jobId,
+        payload: {
+          refKind: "edit_finalize_primary",
+          targetMessageId: state.primaryMessageId,
+          jobId: state.jobId,
+          text: applyRedaction(finalizedPrimary),
+          attribution: state.attribution,
+          allowedMentions,
+        },
+      });
+      attachSentCallback(state, editRow.id, "edit");
+    }
+
+    const continuationRow = outbox.enqueue({
+      threadId: state.threadId,
+      kind: "continuation",
+      refId: state.jobId,
+      payload: {
+        refKind: "send_continuation",
+        jobId: state.jobId,
+        text: applyRedaction(continuationPart.trim()),
+        attribution: state.attribution,
+        allowedMentions,
+      },
+    });
+    attachSentCallback(state, continuationRow.id, "continuation");
+
+    for (const section of state.textSections) {
+      section.finalized = true;
+    }
+    state.textSections.push({
+      index: state.textSections.length,
+      text: "",
+      finalized: false,
+    });
+    state.lastEditAt = Date.now();
+    metrics.counter("reply.continuation_total", {}).inc();
+  }
+
+  function beginInternal(state: ReplyState): void {
+    const allowedMentions = buildAllowedMentions({
+      allowedUsers: [state.attribution.requestedBy],
+    });
+    const row = outbox.enqueue({
+      threadId: state.threadId,
+      kind: "system_notice",
+      refId: state.jobId,
+      payload: {
+        refKind: "in_progress_initial",
+        jobId: state.jobId,
+        workspaceId: state.workspaceId,
+        text: formatInProgressText(state, ""),
+        attribution: state.attribution,
+        allowedMentions,
+      },
+    });
+    attachSentCallback(state, row.id, "primary_initial");
+  }
+
+  return {
+    begin(begOpts) {
+      const attribution: AttributionInfo = {
+        requestedBy: begOpts.requestedBy,
+        requestedByMention: begOpts.requestedByMention,
+        triggerMessageId: begOpts.triggerMessageId,
+        triggerMessageLink: null,
+      };
+      const initialSection: TextSection = {
+        index: 0,
+        text: "",
+        finalized: false,
+      };
+      const state: ReplyState = {
+        jobId: begOpts.jobId,
+        workspaceId: begOpts.workspaceId,
+        threadId: begOpts.threadId,
+        status: "in_progress",
+        primaryMessageId: null,
+        continuationMessageIds: [],
+        textSections: [initialSection],
+        toolTrace: [],
+        notifications: [],
+        attribution,
+        lane: begOpts.lane,
+        startedAt: Date.now(),
+        lastEditAt: null,
+        lastEditSentBuffer: 0,
+        forceContinueOnNextDelta: false,
+      };
+      states.set(begOpts.jobId, state);
+      beginInternal(state);
+    },
+
+    appendTextDelta(jobId, delta) {
+      const state = states.get(jobId);
+      if (state === undefined || state.status === "finalized") return;
+      // After an approval round-trip, pi's next output should appear as
+      // a fresh continuation BELOW the approval message — otherwise the
+      // user has to scroll up to see what pi said (the in-progress edit
+      // happens to a message that's now buried above the approval UI).
+      // splitToContinuation finalizes the prior section and starts a new
+      // primary target for subsequent edits.
+      if (state.forceContinueOnNextDelta && state.primaryMessageId !== null) {
+        state.forceContinueOnNextDelta = false;
+        splitToContinuation(state);
+      }
+      const last = state.textSections[state.textSections.length - 1];
+      if (last === undefined || last.finalized) {
+        state.textSections.push({
+          index: state.textSections.length,
+          text: delta,
+          finalized: false,
+        });
+      } else {
+        last.text += delta;
+      }
+      scheduleCoalesceFlush(jobId);
+    },
+
+    appendToolStart(jobId, entry) {
+      const state = states.get(jobId);
+      if (state === undefined || state.status === "finalized") return;
+      state.toolTrace.push({
+        toolCallId: entry.toolCallId,
+        toolName: entry.toolName,
+        argsSummary: entry.argsSummary,
+        status: "started",
+        startedAt: Date.now(),
+        finishedAt: null,
+        durationMs: null,
+        resultPreview: null,
+        blockReason: null,
+      });
+      scheduleCoalesceFlush(jobId);
+    },
+
+    appendToolFinish(jobId, entry) {
+      const state = states.get(jobId);
+      if (state === undefined || state.status === "finalized") return;
+      const existing = state.toolTrace.find((t) => t.toolCallId === entry.toolCallId);
+      if (existing === undefined) {
+        state.toolTrace.push({
+          toolCallId: entry.toolCallId,
+          toolName: entry.toolName,
+          argsSummary: "",
+          status: entry.ok ? "finished_ok" : "finished_fail",
+          startedAt: Date.now() - entry.durationMs,
+          finishedAt: Date.now(),
+          durationMs: entry.durationMs,
+          resultPreview: entry.resultPreview,
+          blockReason: null,
+        });
+      } else {
+        existing.status = entry.ok ? "finished_ok" : "finished_fail";
+        existing.finishedAt = Date.now();
+        existing.durationMs = entry.durationMs;
+        existing.resultPreview = entry.resultPreview;
+      }
+      scheduleCoalesceFlush(jobId);
+    },
+
+    appendToolBlocked(jobId, entry) {
+      const state = states.get(jobId);
+      if (state === undefined || state.status === "finalized") return;
+      const existing = state.toolTrace.find((t) => t.toolCallId === entry.toolCallId);
+      if (existing === undefined) {
+        state.toolTrace.push({
+          toolCallId: entry.toolCallId,
+          toolName: entry.toolName,
+          argsSummary: "",
+          status: "blocked",
+          startedAt: Date.now(),
+          finishedAt: Date.now(),
+          durationMs: 0,
+          resultPreview: null,
+          blockReason: entry.reason,
+        });
+      } else {
+        existing.status = "blocked";
+        existing.finishedAt = Date.now();
+        existing.blockReason = entry.reason;
+      }
+      scheduleCoalesceFlush(jobId);
+    },
+
+    appendThinking(jobId, _delta) {
+      const state = states.get(jobId);
+      if (state === undefined || !config.reply.showThinking) return;
+      // Thinking is stored as a notification line, off by default. Spec
+      // §4.2 keeps thinking text in a separate appendThinking that the UI
+      // surface decides to render or hide.
+      state.notifications.push({
+        text: "(thinking)",
+        ts: Date.now(),
+      });
+    },
+
+    appendAutoRetry(jobId, info) {
+      const state = states.get(jobId);
+      if (state === undefined || state.status === "finalized") return;
+      const label = info.ended
+        ? `Auto-retry ended (attempt ${info.attempt}, ok=${info.ok ?? true})`
+        : `Auto-retry started (attempt ${info.attempt}, reason=${info.reason})`;
+      state.notifications.push({ text: label, ts: Date.now() });
+      scheduleCoalesceFlush(jobId);
+    },
+
+    noteApprovalDecided(jobId) {
+      const state = states.get(jobId);
+      if (state === undefined || state.status === "finalized") return;
+      // Only set the flag when we actually have a primary message to
+      // split from. Before the first delta lands there's no message to
+      // edit yet, so a split would be a no-op anyway.
+      if (state.primaryMessageId === null) return;
+      state.forceContinueOnNextDelta = true;
+      logger.debug(
+        { jobId },
+        "approval decided — next text delta will start a fresh continuation",
+      );
+    },
+
+    handleUiFireAndForget(jobId, request) {
+      const state = states.get(jobId);
+      if (state === undefined || state.status === "finalized") return;
+      const rec = request as Record<string, unknown>;
+      let line = "";
+      switch (request.method) {
+        case "notify":
+          line = typeof rec.message === "string" ? rec.message : "(notify)";
+          break;
+        case "setStatus":
+          line = typeof rec.status === "string" ? `status: ${rec.status}` : "(setStatus)";
+          break;
+        case "setWidget":
+          line = typeof rec.name === "string" ? `widget: ${rec.name}` : "(setWidget)";
+          break;
+        case "setTitle":
+          line = typeof rec.title === "string" ? `title: ${rec.title}` : "(setTitle)";
+          break;
+        default:
+          line = `(${request.method})`;
+      }
+      state.notifications.push({ text: line, ts: Date.now() });
+      scheduleCoalesceFlush(jobId);
+    },
+
+    async finalize(jobId, finOpts) {
+      const state = states.get(jobId);
+      if (state === undefined) return;
+      const timer = coalesceTimers.get(jobId);
+      if (timer !== undefined) clearTimeout(timer);
+      coalesceTimers.delete(jobId);
+
+      state.status = "finalized";
+
+      const summary = buildFinalSummary(state, finOpts.status, finOpts.exitCode);
+      const { primary, overflow } = formatFinalText(state, summary);
+
+      const targetMessageId =
+        state.continuationMessageIds.length > 0
+          ? state.continuationMessageIds[state.continuationMessageIds.length - 1]
+          : state.primaryMessageId;
+
+      const allowedMentions = buildAllowedMentions({
+        allowedUsers: [state.attribution.requestedBy],
+      });
+
+      if (targetMessageId === undefined || targetMessageId === null) {
+        // Primary was never sent — emit a fresh final message.
+        outbox.enqueue({
+          threadId: state.threadId,
+          kind: "final",
+          refId: state.jobId,
+          payload: {
+            refKind: "send_final_new",
+            text: primary,
+            attribution: state.attribution,
+            allowedMentions,
+          },
+        });
+      } else {
+        outbox.enqueue({
+          threadId: state.threadId,
+          kind: "final",
+          refId: state.jobId,
+          payload: {
+            refKind: "edit_final",
+            targetMessageId,
+            text: primary,
+            attribution: state.attribution,
+            allowedMentions,
+          },
+        });
+      }
+
+      if (overflow !== null) {
+        outbox.enqueue({
+          threadId: state.threadId,
+          kind: "continuation",
+          refId: state.jobId,
+          payload: {
+            refKind: "send_continuation",
+            jobId: state.jobId,
+            text: overflow,
+            attribution: state.attribution,
+            allowedMentions,
+          },
+        });
+      }
+
+      metrics.counter("reply.finalized_total", { status: finOpts.status }).inc();
+    },
+
+    renderReadSnapshot(snapOpts) {
+      const allowedMentions = buildAllowedMentions({
+        allowedUsers: [snapOpts.requestedBy],
+      });
+      return {
+        payload: {
+          refKind: "read_snapshot",
+          workspaceId: snapOpts.workspaceId,
+          text: applyRedaction(snapOpts.contentText),
+          warning:
+            snapOpts.activeMutateJobId !== null
+              ? `⚠ Active mutate job ${snapOpts.activeMutateJobId} — result is a snapshot.`
+              : null,
+          allowedMentions,
+        },
+      };
+    },
+
+    notifySent(_outboxRowId, _sentInfo) {
+      // The OutboxService has its own callback registry that fires from
+      // markSent. This method is here so the dispatcher can also surface
+      // the event if it wires sends through a different path.
+    },
+
+    notifyEditFailed(jobId, lastError) {
+      const state = states.get(jobId);
+      if (state === undefined) return;
+      logger.warn({ jobId, lastError }, "edit failed; falling back to new continuation");
+      const allowedMentions = buildAllowedMentions({
+        allowedUsers: [state.attribution.requestedBy],
+      });
+      const fullText = formatInProgressText(state, allText(state));
+      const row = outbox.enqueue({
+        threadId: state.threadId,
+        kind: "continuation",
+        refId: state.jobId,
+        payload: {
+          refKind: "send_continuation_after_edit_failure",
+          jobId,
+          text: fullText,
+          attribution: state.attribution,
+          allowedMentions,
+        },
+      });
+      attachSentCallback(state, row.id, "continuation");
+      metrics.counter("reply.edit_fallback_total", {}).inc();
+    },
+
+    getState(jobId) {
+      return states.get(jobId) ?? null;
+    },
+
+    async flushNow(jobId) {
+      const timer = coalesceTimers.get(jobId);
+      if (timer !== undefined) {
+        clearTimeout(timer);
+        coalesceTimers.delete(jobId);
+      }
+      await flushCoalesce(jobId);
+    },
+  };
+}

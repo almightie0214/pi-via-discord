@@ -1,0 +1,29 @@
+{
+  "name": "@pi-discord/pi-runner",
+  "version": "0.0.0",
+  "private": true,
+  "type": "module",
+  "license": "MIT",
+  "main": "./dist/index.js",
+  "types": "./dist/index.d.ts",
+  "exports": {
+    ".": {
+      "types": "./dist/index.d.ts",
+      "import": "./dist/index.js"
+    }
+  },
+  "files": ["dist", "extensions"],
+  "scripts": {
+    "build": "tsup",
+    "dev": "tsup --watch",
+    "test": "vitest run",
+    "typecheck": "tsc --noEmit"
+  },
+  "dependencies": {
+    "@pi-discord/types": "*",
+    "@pi-discord/platform": "*",
+    "@pi-discord/observability": "*",
+    "@pi-discord/storage": "*",
+    "@pi-discord/approval": "*"
+  }
+}

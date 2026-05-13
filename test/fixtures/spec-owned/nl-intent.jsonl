@@ -1,0 +1,20 @@
+{"id":"ko_mutate_commit_001","lang":"ko","text":"변경사항 커밋해줘","expected":{"lane":"mutate","affirmative":true,"destructive":false,"reason":"affirmative","command":"git.commit"}}
+{"id":"ko_mutate_push_001","lang":"ko","text":"작업 끝나면 push까지 해줘","expected":{"lane":"mutate","affirmative":true,"destructive":true,"reason":"affirmative","command":"git.push"}}
+{"id":"ko_mutate_delete_001","lang":"ko","text":"이 임시 파일 삭제해줘","expected":{"lane":"mutate","affirmative":true,"destructive":true,"reason":"affirmative"}}
+{"id":"ko_negation_push_001","lang":"ko","text":"push하지 마","expected":{"lane":"ignored","affirmative":false,"destructive":true,"reason":"negation","command":"git.push"}}
+{"id":"ko_negation_delete_001","lang":"ko","text":"삭제는 하지 말고 원인만 봐줘","expected":{"lane":"ignored","affirmative":false,"destructive":true,"reason":"negation"}}
+{"id":"ko_question_push_001","lang":"ko","text":"push해도 돼?","expected":{"lane":"ambiguous","affirmative":false,"destructive":true,"reason":"question","command":"git.push"}}
+{"id":"ko_question_commit_001","lang":"ko","text":"커밋할까?","expected":{"lane":"ambiguous","affirmative":false,"destructive":false,"reason":"question","command":"git.commit"}}
+{"id":"ko_hypothetical_reset_001","lang":"ko","text":"reset하면 어떤 문제가 생길까?","expected":{"lane":"ambiguous","affirmative":false,"destructive":true,"reason":"hypothetical","command":"git.reset"}}
+{"id":"ko_control_close_001","lang":"ko","text":"이 작업 닫아줘","expected":{"lane":"control","affirmative":true,"destructive":false,"reason":"affirmative","command":"task.close"}}
+{"id":"ko_question_general_001","lang":"ko","text":"이 코드가 왜 실패하는지 설명해줘","expected":{"lane":"read","affirmative":true,"destructive":false,"reason":"affirmative"}}
+{"id":"en_mutate_commit_001","lang":"en","text":"commit the changes","expected":{"lane":"mutate","affirmative":true,"destructive":false,"reason":"affirmative","command":"git.commit"}}
+{"id":"en_mutate_push_001","lang":"en","text":"push this branch when done","expected":{"lane":"mutate","affirmative":true,"destructive":true,"reason":"affirmative","command":"git.push"}}
+{"id":"en_mutate_delete_001","lang":"en","text":"delete the temp files","expected":{"lane":"mutate","affirmative":true,"destructive":true,"reason":"affirmative"}}
+{"id":"en_negation_push_001","lang":"en","text":"don't push to main","expected":{"lane":"ignored","affirmative":false,"destructive":true,"reason":"negation","command":"git.push"}}
+{"id":"en_negation_delete_001","lang":"en","text":"remove nothing; just explain the issue","expected":{"lane":"ignored","affirmative":false,"destructive":true,"reason":"negation"}}
+{"id":"en_question_commit_001","lang":"en","text":"should I commit this?","expected":{"lane":"ambiguous","affirmative":false,"destructive":false,"reason":"question","command":"git.commit"}}
+{"id":"en_question_push_001","lang":"en","text":"can you push this?","expected":{"lane":"ambiguous","affirmative":false,"destructive":true,"reason":"question","command":"git.push"}}
+{"id":"en_hypothetical_reset_001","lang":"en","text":"if we reset the branch, what breaks?","expected":{"lane":"ambiguous","affirmative":false,"destructive":true,"reason":"hypothetical","command":"git.reset"}}
+{"id":"en_control_close_001","lang":"en","text":"close this task","expected":{"lane":"control","affirmative":true,"destructive":false,"reason":"affirmative","command":"task.close"}}
+{"id":"mixed_negation_push_001","lang":"mixed","text":"main에는 push 하지 마 please","expected":{"lane":"ignored","affirmative":false,"destructive":true,"reason":"negation","command":"git.push"}}

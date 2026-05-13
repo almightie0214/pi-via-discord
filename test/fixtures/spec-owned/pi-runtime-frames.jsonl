@@ -1,0 +1,6 @@
+{"id":"runtime_ready_001","input":"{\"type\":\"ready\",\"protocolVersion\":1}\n","expected":{"event":"ready","protocolVersion":1}}
+{"id":"runtime_tool_start_001","input":"{\"type\":\"tool_start\",\"tool\":\"shell\",\"id\":\"t1\"}\n","expected":{"event":"tool_start","tool":"shell","id":"t1"}}
+{"id":"runtime_policy_marker_001","input":"{\"type\":\"policy_marker\",\"marker\":\"approval_request\",\"nonce\":\"n1\"}\n","expected":{"event":"policy_marker","marker":"approval_request"}}
+{"id":"runtime_partial_frame_001","chunks":["{\"type\":\"tool_start\"",",\"tool\":\"shell\",\"id\":\"t2\"}\n"],"expected":{"event":"tool_start","tool":"shell","id":"t2"}}
+{"id":"runtime_malformed_json_001","input":"{not-json}\n","expected":{"error":"FrameParseError","fatalScope":"runtime_session","jobTerminalStatus":"failed","stopChild":true,"botProcessContinues":true}}
+{"id":"runtime_oversized_frame_001","inputGenerator":{"byteLength":16777217},"expected":{"error":"FrameTooLarge","fatalScope":"runtime_session","jobTerminalStatus":"failed","stopChild":true,"botProcessContinues":true}}

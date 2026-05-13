@@ -1,0 +1,43 @@
+{
+  "name": "pi-discord",
+  "version": "0.0.0",
+  "private": true,
+  "type": "module",
+  "license": "MIT",
+  "engines": {
+    "node": ">=20.18.0 <23",
+    "npm": ">=10 <12"
+  },
+  "workspaces": ["packages/*"],
+  "scripts": {
+    "build": "npm run build:types && npm run build:foundation && npm run build:domain && npm run build:runtime && npm run build:cli",
+    "build:types": "npm run build -w @pi-discord/types",
+    "build:foundation": "npm run build -w @pi-discord/platform && npm run build -w @pi-discord/config && npm run build -w @pi-discord/redaction && npm run build -w @pi-discord/observability",
+    "build:domain": "npm run build -w @pi-discord/storage && npm run build -w @pi-discord/git && npm run build -w @pi-discord/approval",
+    "build:runtime": "npm run build -w @pi-discord/pi-runner && npm run build -w @pi-discord/discord && npm run build -w @pi-discord/core",
+    "build:cli": "npm run build -w @pi-discord/cli",
+    "test": "vitest run",
+    "test:watch": "vitest",
+    "test:coverage": "vitest run --coverage",
+    "lint": "biome lint .",
+    "lint:fix": "biome lint --write .",
+    "format": "biome format --write .",
+    "check": "biome check .",
+    "check:fix": "biome check --write .",
+    "typecheck": "tsc --build",
+    "typecheck:clean": "tsc --build --clean",
+    "dev": "bash scripts/dev.sh",
+    "ci": "bash scripts/ci-check.sh",
+    "clean": "tsc --build --clean && rimraf packages/*/dist packages/*/coverage"
+  },
+  "devDependencies": {
+    "@biomejs/biome": "^1.9.4",
+    "@types/node": "^20.17.0",
+    "@vitest/coverage-v8": "^2.1.8",
+    "rimraf": "^6.0.1",
+    "tsup": "^8.3.5",
+    "tsx": "^4.19.2",
+    "typescript": "^5.6.3",
+    "vitest": "^2.1.8"
+  }
+}

@@ -1,0 +1,30 @@
+{
+  "name": "@pi-discord/cli",
+  "version": "0.0.0",
+  "private": true,
+  "type": "module",
+  "license": "MIT",
+  "bin": {
+    "pi-discord": "./dist/bin/pi-discord.js"
+  },
+  "files": ["dist"],
+  "scripts": {
+    "build": "tsup && node ../../scripts/chmod-bin.mjs dist/bin/pi-discord.js",
+    "dev": "tsup --watch",
+    "test": "vitest run",
+    "typecheck": "tsc --noEmit"
+  },
+  "dependencies": {
+    "@pi-discord/types": "*",
+    "@pi-discord/config": "*",
+    "@pi-discord/core": "*",
+    "@pi-discord/discord": "*",
+    "discord.js": "^14.16.3",
+    "@pi-discord/git": "*",
+    "@pi-discord/observability": "*",
+    "@pi-discord/pi-runner": "*",
+    "@pi-discord/platform": "*",
+    "@pi-discord/redaction": "*",
+    "@pi-discord/storage": "*"
+  }
+}

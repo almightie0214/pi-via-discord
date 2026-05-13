@@ -1,0 +1,17 @@
+{
+  "files": [],
+  "references": [
+    { "path": "packages/types" },
+    { "path": "packages/platform" },
+    { "path": "packages/config" },
+    { "path": "packages/redaction" },
+    { "path": "packages/observability" },
+    { "path": "packages/storage" },
+    { "path": "packages/git" },
+    { "path": "packages/pi-runner" },
+    { "path": "packages/approval" },
+    { "path": "packages/discord" },
+    { "path": "packages/core" },
+    { "path": "packages/cli" }
+  ]
+}
