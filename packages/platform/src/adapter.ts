@@ -52,7 +52,14 @@ interface SupervisorRegistration {
 
 const supervisorBinaryPath = (() => {
   const here = path.dirname(fileURLToPath(import.meta.url));
-  return path.resolve(here, "..", "dist", "win32-x64", "pi-via-discord-win-supervisor.exe");
+  // `here` resolves to `<platform>/dist/` (where tsup writes index.js).
+  // The supervisor exe lives in a SIBLING dir `<platform>/bin/win32-x64/`
+  // — deliberately outside the tsup output tree so the pre-build
+  // `clean` step doesn't try to unlink an in-use exe during /admin
+  // self-update. Go's build writes the new exe via MoveFileEx-rename,
+  // which Windows permits even when the old file is locked by a
+  // running supervisor process.
+  return path.resolve(here, "..", "bin", "win32-x64", "pi-via-discord-win-supervisor.exe");
 })();
 
 class AdapterImpl implements PlatformAdapter {

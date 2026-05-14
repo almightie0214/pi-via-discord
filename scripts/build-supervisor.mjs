@@ -1,6 +1,12 @@
 #!/usr/bin/env node
 // Builds packages/platform/native/win-supervisor with Go and places the
-// resulting executable at packages/platform/dist/win32-x64/.
+// resulting executable at packages/platform/bin/win32-x64/.
+// (Deliberately OUTSIDE `dist/` so tsup's pre-build clean doesn't try
+// to unlink the live, in-use exe during `/admin self-update` — Windows
+// won't let you delete a locked exe. Go's own build uses MoveFileEx-
+// rename-on-write, which IS allowed even on locked targets, so the
+// new exe lands cleanly and the running supervisor keeps using the
+// old one until the bot restarts.)
 // Skipped silently on non-Windows hosts (the binary only matters on Windows).
 // docs/13-platform-spec.md §4.1.1 + §5.
 
@@ -15,7 +21,7 @@ import { promisify } from "node:util";
 const here = path.dirname(fileURLToPath(import.meta.url));
 const root = path.resolve(here, "..");
 const nativeDir = path.join(root, "packages", "platform", "native", "win-supervisor");
-const outDir = path.join(root, "packages", "platform", "dist", "win32-x64");
+const outDir = path.join(root, "packages", "platform", "bin", "win32-x64");
 
 if (!existsSync(path.join(nativeDir, "go.mod"))) {
   process.stderr.write("supervisor native source missing — skipping\n");

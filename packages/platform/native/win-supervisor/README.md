@@ -20,7 +20,7 @@ This native helper exists only on Windows. POSIX hosts use `setsid` + process-gr
 
 ```powershell
 cd packages/platform/native/win-supervisor
-go build -trimpath -ldflags "-s -w" -o ../../dist/win32-x64/pi-via-discord-win-supervisor.exe ./cmd/pi-via-discord-win-supervisor
+go build -trimpath -ldflags "-s -w" -o ../../bin/win32-x64/pi-via-discord-win-supervisor.exe ./cmd/pi-via-discord-win-supervisor
 ```
 
 Requires Go `>=1.22 <1.27`.

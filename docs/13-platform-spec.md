@@ -238,7 +238,7 @@ Native supervisor 구현 언어는 Go로 확정한다. 이유는 Windows 전용 
 
 ```powershell
 cd packages/platform/native/win-supervisor
-go build -trimpath -ldflags "-s -w" -o ../../dist/win32-x64/pi-via-discord-win-supervisor.exe ./cmd/pi-via-discord-win-supervisor
+go build -trimpath -ldflags "-s -w" -o ../../bin/win32-x64/pi-via-discord-win-supervisor.exe ./cmd/pi-via-discord-win-supervisor
 ```
 
 - CI는 Windows runner에서 위 명령으로 supervisor를 빌드한다. Cross-compile은 release optimization일 뿐 acceptance requirement가 아니다.
