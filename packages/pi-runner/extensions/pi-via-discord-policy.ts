@@ -120,5 +120,37 @@ export default function piDiscordPolicy(pi: ExtensionAPI): void {
     } catch {
       // ctx.ui.setStatus is optional; ignore if pi changed the API surface.
     }
+
+    // Diagnostic: dump every registered tool name so we can spot the
+    // duplicate that Anthropic 400 "Tool names must be unique" refuses
+    // to identify. Counts occurrences; logs only names with count > 1
+    // plus the full alphabetised list. Stderr is forwarded to the parent
+    // (pm2 logs) by pi's child-process plumbing.
+    try {
+      const tools = pi.getAllTools?.();
+      if (Array.isArray(tools)) {
+        const counts = new Map<string, number>();
+        for (const t of tools) {
+          const name = (t as { name?: unknown })?.name;
+          if (typeof name === "string") {
+            counts.set(name, (counts.get(name) ?? 0) + 1);
+          }
+        }
+        const dupes = [...counts.entries()].filter(([, n]) => n > 1);
+        const proc = (globalThis as { process: { stderr: { write(s: string): void } } }).process;
+        proc.stderr.write(
+          `[pi-via-discord policy] tools registered: ${tools.length} (unique=${counts.size})\n`,
+        );
+        if (dupes.length > 0) {
+          proc.stderr.write(
+            `[pi-via-discord policy] DUPLICATE tool names: ${JSON.stringify(dupes)}\n`,
+          );
+        }
+        const sorted = [...counts.keys()].sort();
+        proc.stderr.write(`[pi-via-discord policy] tool list: ${sorted.join(",")}\n`);
+      }
+    } catch {
+      // Diagnostic only — never break session_start.
+    }
   });
 }
