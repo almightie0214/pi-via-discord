@@ -139,12 +139,20 @@ export function createReplyRenderer(opts: CreateReplyRendererOptions): ReplyRend
     return active?.text ?? "";
   }
 
+  function hasFinalizedTextSection(state: ReplyState): boolean {
+    return state.textSections.some((section) => section.finalized);
+  }
+
+  function shouldRenderToolTrace(state: ReplyState): boolean {
+    return state.toolTrace.length > 0 && !hasFinalizedTextSection(state);
+  }
+
   function formatInProgressText(state: ReplyState, accumulated: string): string {
     const parts: string[] = [];
     parts.push(
       `▶ ${state.attribution.requestedByMention} · ${nativeTimestamp(state.startedAt, "t")}`,
     );
-    if (state.toolTrace.length > 0) {
+    if (shouldRenderToolTrace(state)) {
       parts.push("");
       parts.push(renderToolTrace(state.toolTrace));
     }
@@ -188,7 +196,7 @@ export function createReplyRenderer(opts: CreateReplyRendererOptions): ReplyRend
     parts.push(
       `▶ ${state.attribution.requestedByMention} · ${nativeTimestamp(state.startedAt, "t")}`,
     );
-    if (state.toolTrace.length > 0) {
+    if (shouldRenderToolTrace(state)) {
       parts.push("");
       parts.push(renderToolTrace(state.toolTrace));
     }
@@ -230,6 +238,11 @@ export function createReplyRenderer(opts: CreateReplyRendererOptions): ReplyRend
 
   function stripInProgressFooter(text: string): string {
     return text.replace(/_in progress.*$/m, "").trim();
+  }
+
+  function continuationTextLimit(state: ReplyState): number {
+    const fixedTextLength = formatInProgressText(state, "").length;
+    return Math.max(200, coalesce.continuationThreshold - fixedTextLength - 20);
   }
 
   function attachSentCallback(
@@ -280,13 +293,13 @@ export function createReplyRenderer(opts: CreateReplyRendererOptions): ReplyRend
 
     if (fullText.length >= coalesce.continuationThreshold) {
       const accumulated = currentSectionText(state);
-      if (accumulated.trim().length > 0) {
+      if (accumulated.trim().length > 0 && accumulated.length > continuationTextLimit(state)) {
         splitToContinuation(state);
         return;
       }
       logger.warn(
         { jobId, renderedLength: fullText.length },
-        "in-progress render exceeded threshold without assistant text; editing compact view",
+        "in-progress render exceeded threshold without splittable assistant text; editing compact view",
       );
     }
 
@@ -313,12 +326,13 @@ export function createReplyRenderer(opts: CreateReplyRendererOptions): ReplyRend
 
   function splitToContinuation(state: ReplyState): void {
     const accumulated = currentSectionText(state);
-    const inProgress = formatInProgressText(state, accumulated);
-    const splitAt = findSplitPoint(inProgress, coalesce.continuationThreshold);
-    const primaryPart = inProgress.slice(0, splitAt);
-    const continuationPart = inProgress.slice(splitAt);
+    const splitAt = findSplitPoint(accumulated, continuationTextLimit(state));
+    const primaryText = accumulated.slice(0, splitAt);
+    const continuationText = accumulated.slice(splitAt).trim();
 
-    const finalizedPrimary = `${stripInProgressFooter(primaryPart)}\n\n_↓ continued_`;
+    const finalizedPrimary = `${stripInProgressFooter(
+      formatInProgressText(state, primaryText),
+    )}\n\n_↓ continued_`;
     const allowedMentions = buildAllowedMentions({
       allowedUsers: [state.attribution.requestedBy],
     });
@@ -340,7 +354,6 @@ export function createReplyRenderer(opts: CreateReplyRendererOptions): ReplyRend
       attachSentCallback(state, editRow.id, "edit");
     }
 
-    const continuationText = stripInProgressFooter(continuationPart);
     if (continuationText.length === 0) {
       logger.warn(
         { jobId: state.jobId },
