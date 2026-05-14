@@ -32,7 +32,6 @@ import {
   type RecoverAndStartResult,
   type ReplyRenderer,
   type WorkspaceService,
-  builtinNLPatterns,
   builtinRiskRules,
   createApprovalService,
   createAttachmentProcessor,
@@ -804,7 +803,17 @@ export async function bootstrap(opts: BootstrapOptions = {}): Promise<BootContex
     },
   });
 
-  const nlClassifier = createNLClassifier({ patterns: builtinNLPatterns, config });
+  // NL classifier ships with NO patterns by default. The previous bundled
+  // patterns (취소→/pi cancel, 초기화→/git reset, 상태→/git status, 삭제,
+  // 왜, …) were too aggressive — Korean verbs like "초기화", "삭제", "왜"
+  // are too broad and matched legitimate conversational messages, blocking
+  // them from reaching pi with an ambiguity-explanation system notice.
+  // Until per-operator pattern registration ships (planned `/nl add` slash
+  // command + nl_patterns SQLite table), the safe default is "every
+  // message goes straight to pi", which is what an empty pattern list
+  // produces. `builtinNLPatterns` stays exported as a fixture/reference
+  // (test suite uses it) but is no longer loaded in production.
+  const nlClassifier = createNLClassifier({ patterns: [], config });
   const laneRouter = createLaneRouter({ config, logger });
   const debounce = createDebounceWindow({ config, logger });
   const attachments = createAttachmentProcessor({ config, redaction, logger });
