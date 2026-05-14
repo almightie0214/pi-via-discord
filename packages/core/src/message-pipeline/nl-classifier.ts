@@ -96,10 +96,21 @@ export const builtinNLPatterns: readonly NLPattern[] = [
   {
     id: "mutate:reset",
     lane: "mutate",
-    regex: /(?:\breset\b|되돌려|초기화\s*해(?:줘)?)/iu,
+    // Match only clear `git reset` intent. The previous regex included
+    // bare "초기화" which is too ambiguous in Korean — it matches
+    // legitimate conversation about initializing a wiki, a database, a
+    // fresh project, etc., and the bot would block those with an
+    // ambiguity-explanation instead of forwarding to pi (low confidence
+    // 0.8 < destructive threshold 0.85 → `explain_only` fallback).
+    // Now we require either the English token `reset` (with optional
+    // git suffixes), the Korean `리셋` / `되돌려`, or explicit `git`
+    // prefix. Confidence raised to 0.85 so a clean match routes to the
+    // mutate lane directly rather than hitting the ambiguous path.
+    regex:
+      /(?:\bgit\s+reset\b|\breset(?:\s+(?:hard|soft|HEAD|--))?\b|\b리셋(?:\s*해(?:줘)?)?\b|되돌려)/iu,
     destructive: true,
     alias: { command: "git.reset" },
-    baseConfidence: 0.8,
+    baseConfidence: 0.85,
   },
   {
     id: "mutate:delete",
