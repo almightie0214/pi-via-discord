@@ -853,19 +853,23 @@ export function createJobDispatcher(opts: CreateJobDispatcherOptions): JobDispat
             // fields so we can spot whatever shape pi 0.74+ uses
             // when `content` is empty.
             const msgKeys = msg !== undefined ? Object.keys(msg) : null;
-            const msgTextField =
-              msg !== undefined && typeof msg.text === "string" ? msg.text.slice(0, 120) : null;
-            const msgBodyField =
-              msg !== undefined && typeof (msg as Record<string, unknown>).body === "string"
-                ? ((msg as Record<string, unknown>).body as string).slice(0, 120)
-                : null;
+            const msgRec = (msg ?? {}) as Record<string, unknown>;
+            const msgTextField = typeof msgRec.text === "string" ? msgRec.text.slice(0, 200) : null;
+            const msgBodyField = typeof msgRec.body === "string" ? msgRec.body.slice(0, 200) : null;
             const msgOutputField =
-              msg !== undefined && typeof (msg as Record<string, unknown>).output === "string"
-                ? ((msg as Record<string, unknown>).output as string).slice(0, 120)
+              typeof msgRec.output === "string" ? msgRec.output.slice(0, 200) : null;
+            const msgErrorMessage =
+              typeof msgRec.errorMessage === "string" ? msgRec.errorMessage : null;
+            const msgStopReason =
+              typeof msgRec.stopReason === "string" ? msgRec.stopReason : null;
+            const msgUsage =
+              typeof msgRec.usage === "object" && msgRec.usage !== null
+                ? JSON.stringify(msgRec.usage)
                 : null;
-            // Also dump the entire event payload if the message has no
-            // recognizable content — that's the only way we'll catch
-            // a field name we haven't thought of.
+            // Dump full payload when content is empty AND there's no
+            // recognizable text in alternate fields. Bumped to 4000
+            // chars so the errorMessage (the most likely culprit) is
+            // visible end-to-end.
             const noRecognizableText =
               msg !== undefined &&
               Array.isArray(msg.content) &&
@@ -887,9 +891,12 @@ export function createJobDispatcher(opts: CreateJobDispatcherOptions): JobDispat
                 msgTextField,
                 msgBodyField,
                 msgOutputField,
+                msgErrorMessage,
+                msgStopReason,
+                msgUsage,
                 ...(noRecognizableText
                   ? {
-                      fullEventDump: JSON.stringify(eventRecord).slice(0, 800),
+                      fullEventDump: JSON.stringify(eventRecord).slice(0, 4000),
                     }
                   : {}),
               },
