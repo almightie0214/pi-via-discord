@@ -253,11 +253,16 @@ export function createReplyRenderer(opts: CreateReplyRendererOptions): ReplyRend
     outbox.registerSentCallback(outboxRowId, (info: SentInfo) => {
       if (role === "primary_initial") {
         state.primaryMessageId = info.discordMessageId;
+        state.signalPrimaryReady();
       } else if (role === "continuation") {
         state.continuationMessageIds.push(info.discordMessageId);
         // continuation becomes the new in-progress target for subsequent
         // edit coalescing (spec §4.3 trailing note).
         state.primaryMessageId = info.discordMessageId;
+        // Either-or: if the primary_initial callback hadn't fired yet
+        // (e.g. it failed and we'd already split to a continuation),
+        // a continuation also unblocks `finalize`'s edit path.
+        state.signalPrimaryReady();
       }
       // edit role: no state mutation needed.
     });
@@ -427,6 +432,17 @@ export function createReplyRenderer(opts: CreateReplyRendererOptions): ReplyRend
         text: "",
         finalized: false,
       };
+      // The `primaryReady` promise resolves the first time we learn the
+      // Discord message id for the in-progress placeholder (or — if a
+      // continuation pre-empted it — the first continuation). `finalize`
+      // awaits it briefly so a fast-path turn (`appendTextDelta` →
+      // `agent_end` → `finalize` all firing before the initial send's
+      // HTTP ACK comes back) can still edit the existing bubble instead
+      // of dropping a new `send_final_new` message next to it.
+      let signalPrimaryReady: () => void = () => {};
+      const primaryReady = new Promise<void>((resolve) => {
+        signalPrimaryReady = resolve;
+      });
       const state: ReplyState = {
         jobId: begOpts.jobId,
         workspaceId: begOpts.workspaceId,
@@ -443,6 +459,8 @@ export function createReplyRenderer(opts: CreateReplyRendererOptions): ReplyRend
         lastEditAt: null,
         lastEditSentBuffer: 0,
         forceContinueOnNextDelta: false,
+        primaryReady,
+        signalPrimaryReady,
       };
       states.set(begOpts.jobId, state);
       beginInternal(state);
@@ -617,6 +635,24 @@ export function createReplyRenderer(opts: CreateReplyRendererOptions): ReplyRend
       coalesceTimers.delete(jobId);
 
       state.status = "finalized";
+
+      // Race-fix: if the very first send (`in_progress_initial`) hasn't
+      // ACKed yet, give it a brief window. Short conversations can run
+      // `appendTextDelta` → `agent_end` → `finalize` in <100 ms — well
+      // before the outbox's Discord round-trip completes — and reading
+      // `primaryMessageId` synchronously here would find `null` and
+      // fall through to `send_final_new`, producing a second bubble
+      // next to the orphaned in-progress placeholder. 3 s is enough
+      // for healthy Discord latency; longer would block shutdown.
+      if (
+        state.primaryMessageId === null &&
+        state.continuationMessageIds.length === 0
+      ) {
+        await Promise.race([
+          state.primaryReady,
+          new Promise<void>((resolve) => setTimeout(resolve, 3000)),
+        ]);
+      }
 
       const summary = buildFinalSummary(state, finOpts.status, finOpts.exitCode);
       const { primary, overflow } = formatFinalText(state, summary);
