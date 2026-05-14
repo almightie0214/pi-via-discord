@@ -848,6 +848,31 @@ export function createJobDispatcher(opts: CreateJobDispatcherOptions): JobDispat
                   ? ((msg.content[0] as Record<string, unknown>).text as string).slice(0, 80)
                   : null
                 : null;
+            // Hunt for the assistant's text. Dump every key on the
+            // message object + the values of common text-bearing
+            // fields so we can spot whatever shape pi 0.74+ uses
+            // when `content` is empty.
+            const msgKeys = msg !== undefined ? Object.keys(msg) : null;
+            const msgTextField =
+              msg !== undefined && typeof msg.text === "string" ? msg.text.slice(0, 120) : null;
+            const msgBodyField =
+              msg !== undefined && typeof (msg as Record<string, unknown>).body === "string"
+                ? ((msg as Record<string, unknown>).body as string).slice(0, 120)
+                : null;
+            const msgOutputField =
+              msg !== undefined && typeof (msg as Record<string, unknown>).output === "string"
+                ? ((msg as Record<string, unknown>).output as string).slice(0, 120)
+                : null;
+            // Also dump the entire event payload if the message has no
+            // recognizable content — that's the only way we'll catch
+            // a field name we haven't thought of.
+            const noRecognizableText =
+              msg !== undefined &&
+              Array.isArray(msg.content) &&
+              msg.content.length === 0 &&
+              msgTextField === null &&
+              msgBodyField === null &&
+              msgOutputField === null;
             logger.info(
               {
                 jobId: job.jobId,
@@ -855,9 +880,18 @@ export function createJobDispatcher(opts: CreateJobDispatcherOptions): JobDispat
                 topRole: typeof eventRecord.role === "string" ? eventRecord.role : null,
                 msgRole: typeof msg?.role === "string" ? msg.role : null,
                 hasMessage: msg !== undefined,
+                msgKeys,
                 contentLen: Array.isArray(msg?.content) ? msg.content.length : null,
                 firstContentType,
                 firstContentTextPreview,
+                msgTextField,
+                msgBodyField,
+                msgOutputField,
+                ...(noRecognizableText
+                  ? {
+                      fullEventDump: JSON.stringify(eventRecord).slice(0, 800),
+                    }
+                  : {}),
               },
               "message_end processed",
             );
