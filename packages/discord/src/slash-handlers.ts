@@ -1210,11 +1210,22 @@ const pwdCommand: SlashCommandHandler = async ({ interaction, services }) => {
 // ─── /admin (owner-only maintenance) ──────────────────────────────────────
 
 /**
- * Spawn a command, collect stdout/stderr, resolve with exit info. On
- * Windows we set `shell: true` so npm/git/pi (typically distributed as
- * .cmd shims) resolve without explicit paths. Streaming output back to
- * Discord per-chunk isn't worth the complexity for one-shot admin
- * actions — we just post the tail at the end.
+ * Spawn a command, collect stdout/stderr, resolve with exit info.
+ *
+ * We use `shell: true` so npm/git/pi (typically distributed as .cmd
+ * shims on Windows) resolve without explicit paths. Importantly, we
+ * pass a SINGLE pre-joined command line as the first argument (not
+ * `cmd + args[]` separately) — Node 22 emits a DEP0190 deprecation
+ * warning whenever `shell: true` is combined with an args array,
+ * because a hostile arg could break out of the shell quoting. Our
+ * callers are all hardcoded ("pi update", "git pull --ff-only",
+ * "npm run build"); no user input ever flows in, so the warning is
+ * a false positive — but pre-joining eliminates the noise from the
+ * bot's log.
+ *
+ * Streaming output back to Discord per-chunk isn't worth the
+ * complexity for one-shot admin actions — we just post the tail at
+ * the end.
  */
 async function spawnCapture(
   cmd: string,
@@ -1226,9 +1237,10 @@ async function spawnCapture(
     let stdout = "";
     let stderr = "";
     let timedOut = false;
-    const proc = spawn(cmd, [...args], {
+    const commandLine = args.length === 0 ? cmd : `${cmd} ${args.join(" ")}`;
+    const proc = spawn(commandLine, {
       ...(opts.cwd !== undefined ? { cwd: opts.cwd } : {}),
-      shell: process.platform === "win32",
+      shell: true,
     });
     const timer =
       opts.timeoutMs !== undefined
