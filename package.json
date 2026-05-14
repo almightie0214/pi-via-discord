@@ -14,7 +14,7 @@
     "build:types": "npm run build -w @pi-discord/types",
     "build:foundation": "npm run build -w @pi-discord/platform && npm run build -w @pi-discord/config && npm run build -w @pi-discord/redaction && npm run build -w @pi-discord/observability",
     "build:domain": "npm run build -w @pi-discord/storage && npm run build -w @pi-discord/git && npm run build -w @pi-discord/approval",
-    "build:runtime": "npm run build -w @pi-discord/pi-runner && npm run build -w @pi-discord/discord && npm run build -w @pi-discord/core",
+    "build:runtime": "npm run build -w @pi-discord/pi-runner && npm run build -w @pi-discord/core && npm run build -w @pi-discord/discord",
     "build:cli": "npm run build -w @pi-discord/cli",
     "test": "vitest run",
     "test:watch": "vitest",
@@ -28,7 +28,7 @@
     "typecheck:clean": "tsc --build --clean",
     "dev": "bash scripts/dev.sh",
     "ci": "bash scripts/ci-check.sh",
-    "clean": "tsc --build --clean && rimraf packages/*/dist packages/*/coverage"
+    "clean": "tsc --build --clean && rimraf --glob \"packages/*/dist\" \"packages/*/coverage\""
   },
   "devDependencies": {
     "@biomejs/biome": "^1.9.4",
