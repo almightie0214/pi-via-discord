@@ -1,14 +1,14 @@
 import { hostname, userInfo } from "node:os";
 import path from "node:path";
-import type { Config } from "@pi-discord/config";
-import { type Logger, createNoopLogger } from "@pi-discord/observability";
+import type { Config } from "@pi-via-discord/config";
+import { type Logger, createNoopLogger } from "@pi-via-discord/observability";
 import {
   type AuditContext,
   MIGRATIONS_DIR,
   SingleWriterViolation,
   openDatabase,
   runMigrations,
-} from "@pi-discord/storage";
+} from "@pi-via-discord/storage";
 import { createPairingService } from "./service.js";
 import type { CollaboratorRole, PairingState } from "./types.js";
 
@@ -78,7 +78,7 @@ export async function runOwnerCli(
 ): Promise<OwnerCliResult> {
   const dbPath =
     opts.config.storage.dbPath ??
-    path.join(opts.config.paths.home, "pi-discord.sqlite");
+    path.join(opts.config.paths.home, "pi-via-discord.sqlite");
 
   let db;
   try {
@@ -88,7 +88,7 @@ export async function runOwnerCli(
       return {
         exitCode: 2,
         stdout: "",
-        stderr: "pi-discord is running. Stop it first (Ctrl+C or pi-discord stop).\n",
+        stderr: "pi-via-discord is running. Stop it first (Ctrl+C or pi-via-discord stop).\n",
       };
     }
     const msg = e instanceof Error ? e.message : String(e);

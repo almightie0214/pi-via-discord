@@ -1,6 +1,6 @@
 import { access, copyFile, open as fsOpen, mkdir, rename, rm, stat } from "node:fs/promises";
 import path from "node:path";
-import { getPlatformAdapter } from "@pi-discord/platform";
+import { getPlatformAdapter } from "@pi-via-discord/platform";
 import { lock as acquireLock } from "proper-lockfile";
 import type { Database } from "./db.js";
 import { RestoreLockError } from "./errors.js";
@@ -24,7 +24,7 @@ export async function backup(opts: BackupOptions): Promise<BackupInfo> {
 
   const ts = new Date().toISOString().replace(/[:.]/g, "-");
   const suffix = opts.suffix !== undefined ? `.${opts.suffix}` : "";
-  const target = path.join(dir, `pi-discord.${ts}${suffix}.sqlite.bak`);
+  const target = path.join(dir, `pi-via-discord.${ts}${suffix}.sqlite.bak`);
 
   await opts.db.raw.backup(target);
 
@@ -64,7 +64,7 @@ export async function restore(opts: RestoreOptions): Promise<void> {
   }).catch((err: unknown) => {
     const code = (err as NodeJS.ErrnoException | undefined)?.code;
     if (code === "ELOCKED") {
-      throw new RestoreLockError("target DB is in use; stop pi-discord first before restore", {
+      throw new RestoreLockError("target DB is in use; stop pi-via-discord first before restore", {
         cause: err,
       });
     }

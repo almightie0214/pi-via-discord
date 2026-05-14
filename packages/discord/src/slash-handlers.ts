@@ -11,10 +11,10 @@ import type {
   PairingService,
   ProjectService,
   WorkspaceService,
-} from "@pi-discord/core";
-import type { GitService } from "@pi-discord/git";
-import type { Logger } from "@pi-discord/observability";
-import type { SafePathRepo } from "@pi-discord/storage";
+} from "@pi-via-discord/core";
+import type { GitService } from "@pi-via-discord/git";
+import type { Logger } from "@pi-via-discord/observability";
+import type { SafePathRepo } from "@pi-via-discord/storage";
 import type { ChatInputCommandInteraction } from "discord.js";
 
 /**
@@ -74,7 +74,7 @@ function shortError(err: unknown): string {
 const helpCommand: SlashCommandHandler = async ({ interaction }) => {
   await interaction.editReply(
     [
-      "**pi-discord** — Discord bot driving the pi coding agent.",
+      "**pi-via-discord** — Discord bot driving the pi coding agent.",
       "",
       "**Lifecycle:** `/pair` (DM) → `/project bind` → `/task start` → talk in the thread → `/task close`.",
       "**Runtime:** `/info`, `/git status`, `/git diff`, `/logs`, `/pi cancel`.",
@@ -89,7 +89,7 @@ const helpCommand: SlashCommandHandler = async ({ interaction }) => {
 const infoCommand: SlashCommandHandler = async ({ interaction, services }) => {
   const state = services.pairing.state();
   const lines = [
-    "**pi-discord**",
+    "**pi-via-discord**",
     `owner: ${state.ownerId ?? "(unpaired)"}`,
     `paired mode: ${state.pairedMode ?? "(unpaired)"}`,
     `application id: ${services.pairing.getApplicationId() ?? "(none)"}`,
@@ -980,7 +980,7 @@ const logsCommand: SlashCommandHandler = async ({ interaction, services }) => {
     return;
   }
   const logPath = path.resolve(
-    process.env.PI_DISCORD_HOME ?? "~/.pi-discord",
+    process.env.PI_VIA_DISCORD_HOME ?? "~/.pi-via-discord",
     "logs",
     ws.id,
     `${active.jobId}.log`,

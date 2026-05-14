@@ -1,5 +1,5 @@
 {
-  "name": "@pi-discord/observability",
+  "name": "@pi-via-discord/observability",
   "version": "0.0.0",
   "private": true,
   "type": "module",
@@ -20,8 +20,8 @@
     "typecheck": "tsc --noEmit"
   },
   "dependencies": {
-    "@pi-discord/types": "*",
-    "@pi-discord/redaction": "*",
+    "@pi-via-discord/types": "*",
+    "@pi-via-discord/redaction": "*",
     "pino": "^9.5.0"
   },
   "devDependencies": {

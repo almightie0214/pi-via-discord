@@ -5,13 +5,13 @@
 // and an ADR.
 
 import * as fs from "node:fs";
-import type { Config } from "@pi-discord/config";
-import type { CommitAuthorBuilder } from "@pi-discord/git";
-import type { PlatformAdapter } from "@pi-discord/platform";
+import type { Config } from "@pi-via-discord/config";
+import type { CommitAuthorBuilder } from "@pi-via-discord/git";
+import type { PlatformAdapter } from "@pi-via-discord/platform";
 
 export const CHILD_ENV_BLOCK_PATTERNS: readonly RegExp[] = [
   /^DISCORD_/i,
-  /^PI_DISCORD_/i,
+  /^PI_VIA_DISCORD_/i,
   /_API_KEY$/i,
   /^OPENAI_/i,
   /^ANTHROPIC_/i,
@@ -100,11 +100,11 @@ export function createChildEnvBuilder(opts: CreateChildEnvBuilderOptions): Child
       // 1.5) Windows-specific PATH augmentation. Pi has a built-in `bash`
       //   tool that shells out to `bash` on PATH — and on Windows that
       //   binary lives at `C:\Program Files\Git\bin\bash.exe` (Git for
-      //   Windows). When the operator launches `pi-discord start` from
+      //   Windows). When the operator launches `pi-via-discord start` from
       //   a shell whose PATH doesn't include Git's bin/, pi child sees
       //   no bash and silently downgrades its capabilities (LLM reports
       //   "bash unavailable"). We probe the common install locations
-      //   and prepend them so pi-discord works regardless of which
+      //   and prepend them so pi-via-discord works regardless of which
       //   terminal the operator used.
       if (process.platform === "win32") {
         const candidatePaths: readonly string[] = [
@@ -138,19 +138,19 @@ export function createChildEnvBuilder(opts: CreateChildEnvBuilderOptions): Child
         }
       }
 
-      // 4) Injected env: GIT_AUTHOR_* + PI_DISCORD_* identity.
+      // 4) Injected env: GIT_AUTHOR_* + PI_VIA_DISCORD_* identity.
       const inject: Record<string, string> = {};
       const authorEnv = opts.commitAuthor.build({ requestedBy, workspaceId });
       for (const [k, v] of Object.entries(authorEnv)) {
         if (typeof v === "string") inject[k] = v;
       }
 
-      inject.PI_DISCORD_WORKSPACE_ID = workspaceId;
-      inject.PI_DISCORD_JOB_ID = jobId;
-      inject.PI_DISCORD_WORKTREE = worktreePath;
-      inject.PI_DISCORD_PROJECT_REPO = projectRepoPath;
-      inject.PI_DISCORD_REQUESTED_BY = requestedBy;
-      inject.PI_DISCORD_PROTECTED_BRANCHES = JSON.stringify(opts.config.git.protectedBranches);
+      inject.PI_VIA_DISCORD_WORKSPACE_ID = workspaceId;
+      inject.PI_VIA_DISCORD_JOB_ID = jobId;
+      inject.PI_VIA_DISCORD_WORKTREE = worktreePath;
+      inject.PI_VIA_DISCORD_PROJECT_REPO = projectRepoPath;
+      inject.PI_VIA_DISCORD_REQUESTED_BY = requestedBy;
+      inject.PI_VIA_DISCORD_PROTECTED_BRANCHES = JSON.stringify(opts.config.git.protectedBranches);
 
       // @zosmaai/pi-llm-wiki: vault directory hint for the MCP server
       // mode. The extension auto-detects from cwd by walking up looking

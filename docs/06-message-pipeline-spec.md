@@ -1339,10 +1339,10 @@ private async handleAmbiguous(msg, content, workspace, role, nl): Promise<void> 
 
 ## 5. 외부 의존성
 
-- `@pi-discord/storage` — InboxRepo, OutboxRepo.
-- `@pi-discord/observability` — Logger, MetricsRegistry.
-- `@pi-discord/config` — Config.
-- `@pi-discord/redaction` — CompiledPatternSet, redactString.
+- `@pi-via-discord/storage` — InboxRepo, OutboxRepo.
+- `@pi-via-discord/observability` — Logger, MetricsRegistry.
+- `@pi-via-discord/config` — Config.
+- `@pi-via-discord/redaction` — CompiledPatternSet, redactString.
 - 내부: PairingService (§03), WorkspaceService (§05), ProjectService (§04), JobDispatcher (§07), ControlBus (§07), OutboxService.
 - npm: `node:path`. Node 20의 global `fetch`를 사용한다.
 

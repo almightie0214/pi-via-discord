@@ -1,5 +1,5 @@
-import type { Config } from "@pi-discord/config";
-import type { Logger } from "@pi-discord/observability";
+import type { Config } from "@pi-via-discord/config";
+import type { Logger } from "@pi-via-discord/observability";
 import type { DebounceBatch, DebounceFlushReason, DebounceStats } from "./types.js";
 
 export type DebounceFlushHandler = (batch: DebounceBatch) => void | Promise<void>;

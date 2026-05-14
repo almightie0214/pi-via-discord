@@ -3,21 +3,21 @@ import { mkdtemp, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import path from "node:path";
 import { setTimeout as sleep } from "node:timers/promises";
-import type { Config } from "@pi-discord/config";
+import type { Config } from "@pi-via-discord/config";
 import {
   createCommitAuthorBuilder,
   type GitService,
   type WorktreeService,
-} from "@pi-discord/git";
+} from "@pi-via-discord/git";
 import {
   createMetricsRegistry,
   createNoopLogger,
-} from "@pi-discord/observability";
+} from "@pi-via-discord/observability";
 import type {
   ManagedChild,
   PlatformAdapter,
   ProcessHandle,
-} from "@pi-discord/platform";
+} from "@pi-via-discord/platform";
 import {
   type AuditContext,
   type Database,
@@ -28,7 +28,7 @@ import {
   createWorkspaceRepo,
   openDatabase,
   runMigrations,
-} from "@pi-discord/storage";
+} from "@pi-via-discord/storage";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import {
   createJobDispatcher,
@@ -279,7 +279,7 @@ interface Harness {
 }
 
 async function setupHarness(): Promise<Harness> {
-  const dir = await mkdtemp(path.join(tmpdir(), "pi-discord-job-"));
+  const dir = await mkdtemp(path.join(tmpdir(), "pi-via-discord-job-"));
   const dbPath = path.join(dir, "test.sqlite");
   const db = await openDatabase({ path: dbPath });
   await runMigrations({

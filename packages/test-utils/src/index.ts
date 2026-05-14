@@ -2,7 +2,7 @@ import { mkdtemp, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import path from "node:path";
 import { setTimeout as sleep } from "node:timers/promises";
-import { type Database, MIGRATIONS_DIR, openDatabase, runMigrations } from "@pi-discord/storage";
+import { type Database, MIGRATIONS_DIR, openDatabase, runMigrations } from "@pi-via-discord/storage";
 
 export interface TestDb {
   db: Database;
@@ -17,7 +17,7 @@ export interface MakeTestDbOptions {
 }
 
 export async function makeTestDb(options: MakeTestDbOptions = {}): Promise<TestDb> {
-  const dir = await mkdtemp(path.join(tmpdir(), "pi-discord-test-"));
+  const dir = await mkdtemp(path.join(tmpdir(), "pi-via-discord-test-"));
   const dbPath = path.join(dir, "test.sqlite");
   const db = await openDatabase({ path: dbPath });
   if (options.skipMigrations !== true) {

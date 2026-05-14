@@ -1,6 +1,6 @@
 # 00 — Implementation Spec Overview
 
-이 문서 묶음은 `pi-discord` 구현을 위한 **시니어 엔지니어용 implementation spec**이다. 별도 설계 없이 코딩만 하면 되도록 인터페이스 시그니처, 알고리즘 의사코드, 상태기계, 라이브러리 선택, 파일 배치까지 모두 박혀 있다. 설계서(`pi_discord_architecture_final_v2.md`)가 "무엇을 만드는가"라면 이 문서들은 "어떻게 만드는가"다.
+이 문서 묶음은 `pi-via-discord` 구현을 위한 **시니어 엔지니어용 implementation spec**이다. 별도 설계 없이 코딩만 하면 되도록 인터페이스 시그니처, 알고리즘 의사코드, 상태기계, 라이브러리 선택, 파일 배치까지 모두 박혀 있다. 설계서(`pi_discord_architecture_final_v2.md`)가 "무엇을 만드는가"라면 이 문서들은 "어떻게 만드는가"다.
 
 ## 1. 책임 범위
 
@@ -189,7 +189,7 @@ deprecated 대체 spec이 있음. 새 구현에서 사용하지 않는다.
 - **Foreign key 또는 schema 무결성 약화** — FK 제거, UNIQUE 제거, NOT NULL 완화
 - **Env whitelist의 ALLOW 추가** — `DISCORD_TOKEN`/`*_API_KEY` 같은 BLOCK 패턴은 절대 추가/제거 금지. Canonical env allow/block enumeration은 §07 `Child env builder`의 `BLOCK_PATTERNS`와 `ALLOW_BUT_OVERRIDE`가 단일 권위다.
 - **Protected branch policy default 완화** — `block` → `block_with_override` 같은 default 변경
-- **pi-discord invariant 위반 가능성** — child가 Discord와 직접 통신 가능해지는 변경
+- **pi-via-discord invariant 위반 가능성** — child가 Discord와 직접 통신 가능해지는 변경
 - **사용자 데이터 자동 폐기** — worktree dirty 상태에서 자동 cleanup, branch 자동 삭제 등
 - **Spec에 명세된 정책의 default 값 변경** — config의 default를 코드로 override
 - **외부 API의 가정을 변경** — Discord, pi 측 동작 가정에 의문이 들면 검증 후 진행
@@ -207,7 +207,7 @@ deprecated 대체 spec이 있음. 새 구현에서 사용하지 않는다.
 
 ### 설계서 참조
 
-`설계서 §10.2`, `§10.2 (설계서)` — pi-discord 설계서(`pi_discord_architecture_final_v2.md`)의 절 번호.
+`설계서 §10.2`, `§10.2 (설계서)` — pi-via-discord 설계서(`pi_discord_architecture_final_v2.md`)의 절 번호.
 
 ### Spec 문서 간 참조
 
@@ -223,17 +223,17 @@ deprecated 대체 spec이 있음. 새 구현에서 사용하지 않는다.
 
 | 용어 | 정의 |
 |---|---|
-| **parent process** | 사용자가 띄운 `pi-discord` 프로세스. Discord gateway 연결, Discord bot lifecycle 보유. |
+| **parent process** | 사용자가 띄운 `pi-via-discord` 프로세스. Discord gateway 연결, Discord bot lifecycle 보유. |
 | **child process** | parent가 spawn한 `pi --mode rpc` subprocess. 한 workspace당 0~1개. |
 | **worker** | parent process 안의 비동기 작업 단위(예: inbox processor, job dispatcher). 별도 OS process가 아닌 async task. |
-| **session** | pi 본체의 conversation session (JSONL tree). pi-discord는 session_id만 추적. |
+| **session** | pi 본체의 conversation session (JSONL tree). pi-via-discord는 session_id만 추적. |
 | **owner** | pairing된 Discord user. parent 1개당 1명. |
 | **invariant** | 코드 전체에서 깨지면 안 되는 조건. README와 인접 주석에 명시. |
 | **outbox row** | 발신 idempotency를 위한 SQLite row. approval message 생성 등에 사용. |
 | **inbox row** | 수신 idempotency를 위한 SQLite row. `discord_message_id`가 PK. |
 | **fingerprint** | approval action의 deterministic hash. sha256 hex. |
 | **lane** | 메시지 처리 분류 (control / read / mutate). 동시성에 영향. |
-| **policy extension** | pi-discord가 자체 제작해 child에 `--extension`으로 inject하는 ts 파일. tool_call event 차단을 담당한다. lifecycle은 §07(job-runtime), approval enforcement는 §08(approval)에서 정의한다. |
+| **policy extension** | pi-via-discord가 자체 제작해 child에 `--extension`으로 inject하는 ts 파일. tool_call event 차단을 담당한다. lifecycle은 §07(job-runtime), approval enforcement는 §08(approval)에서 정의한다. |
 
 ## 9. 코딩 표준
 
@@ -272,7 +272,7 @@ deprecated 대체 spec이 있음. 새 구현에서 사용하지 않는다.
 
 ### 로깅
 
-- console.log/error 직접 호출 금지. 모든 로그는 `@pi-discord/observability`의 logger를 통과.
+- console.log/error 직접 호출 금지. 모든 로그는 `@pi-via-discord/observability`의 logger를 통과.
 - log level: `trace | debug | info | warn | error`. 외부 의존(Discord, pi child)의 raw payload는 `trace` 또는 `debug`에만.
 - 사용자 메시지/secret/file content는 logger를 통과해도 별도 redactor를 거친다.
 
@@ -282,7 +282,7 @@ deprecated 대체 spec이 있음. 새 구현에서 사용하지 않는다.
 
 | 입력원 | validation 위치 | 원칙 |
 |---|---|---|
-| Discord gateway / REST payload | `@pi-discord/discord` entrypoint | raw payload를 domain event로 변환한 뒤 core에 전달 |
+| Discord gateway / REST payload | `@pi-via-discord/discord` entrypoint | raw payload를 domain event로 변환한 뒤 core에 전달 |
 | SQLite row | repository layer | row schema parse 후 domain model 반환 |
 | config / env | config loader | startup 시 parse 후 readonly internal config로 변환 |
 | child pi output | output parser boundary | structured event schema 우선, 실패 시 fallback parser |

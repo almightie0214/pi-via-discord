@@ -1,6 +1,6 @@
-import type { Config } from "@pi-discord/config";
-import type { Logger } from "@pi-discord/observability";
-import type { WorkspaceRow } from "@pi-discord/storage";
+import type { Config } from "@pi-via-discord/config";
+import type { Logger } from "@pi-via-discord/observability";
+import type { WorkspaceRow } from "@pi-via-discord/storage";
 import type { IncomingMessage, LaneClassification } from "./types.js";
 import type { NLClassification } from "./types.js";
 

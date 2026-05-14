@@ -19,7 +19,7 @@
 
 import * as fsp from "node:fs/promises";
 import * as path from "node:path";
-import { type Config, ConfigError, loadConfigFromEnv } from "@pi-discord/config";
+import { type Config, ConfigError, loadConfigFromEnv } from "@pi-via-discord/config";
 import {
   type ApprovalService,
   type ControlBus,
@@ -48,7 +48,7 @@ import {
   createRiskClassifier,
   createWorkspaceService,
   recoverAndStart,
-} from "@pi-discord/core";
+} from "@pi-via-discord/core";
 import {
   type CommitAuthorBuilder,
   type GitService,
@@ -59,28 +59,28 @@ import {
   createHookManager,
   createProtectedBranchChecker,
   createWorktreeService,
-} from "@pi-discord/git";
+} from "@pi-via-discord/git";
 import {
   type Logger,
   type MetricsRegistry,
   createMetricsRegistry,
   createRootLogger,
-} from "@pi-discord/observability";
-import { POLICY_EXTENSION_PATH } from "@pi-discord/pi-runner";
+} from "@pi-via-discord/observability";
+import { POLICY_EXTENSION_PATH } from "@pi-via-discord/pi-runner";
 import {
   type PlatformAdapter,
   type PlatformId,
   type ResolvedPiBinary,
   createAdapter,
-} from "@pi-discord/platform";
-import { compilePatterns } from "@pi-discord/redaction";
+} from "@pi-via-discord/platform";
+import { compilePatterns } from "@pi-via-discord/redaction";
 import {
   type Database,
   type SafePathRepo,
   createProjectRepo,
   createSafePathRepo,
   createWorkspaceRepo,
-} from "@pi-discord/storage";
+} from "@pi-via-discord/storage";
 
 export interface BootServices {
   readonly logger: Logger;
@@ -249,7 +249,7 @@ function resolvePaths(config: Config): BootPaths {
   const home = config.paths.home;
   const sharedRoot = path.join(home, "shared");
   return {
-    dbPath: config.storage.dbPath ?? path.join(home, "pi-discord.sqlite"),
+    dbPath: config.storage.dbPath ?? path.join(home, "pi-via-discord.sqlite"),
     worktreeRoot: config.storage.worktreeRoot ?? path.join(home, "worktrees"),
     quarantineRoot: config.storage.quarantineRoot ?? path.join(home, "quarantine"),
     piChildHome: path.join(home, "pi-child-home"),
@@ -509,7 +509,7 @@ export async function bootstrap(opts: BootstrapOptions = {}): Promise<BootContex
   stage("paths ensured");
 
   const logger = createRootLogger({
-    filePath: path.join(paths.jobLogsRoot, "pi-discord.log"),
+    filePath: path.join(paths.jobLogsRoot, "pi-via-discord.log"),
     level: "info",
   });
 
@@ -584,7 +584,7 @@ export async function bootstrap(opts: BootstrapOptions = {}): Promise<BootContex
       piBinary = await platform.resolvePiBinary({
         ...(config.pi.command !== undefined ? { configured: config.pi.command } : {}),
         allowNpx: config.pi.allowNpxFallback,
-        cacheKey: "pi-discord-bootstrap",
+        cacheKey: "pi-via-discord-bootstrap",
       });
     } catch (err) {
       logger.warn(

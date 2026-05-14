@@ -18,9 +18,9 @@
 import { mkdtemp, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import path from "node:path";
-import type { Config } from "@pi-discord/config";
-import { createMetricsRegistry, createNoopLogger } from "@pi-discord/observability";
-import { type PlatformAdapter, createAdapter } from "@pi-discord/platform";
+import type { Config } from "@pi-via-discord/config";
+import { createMetricsRegistry, createNoopLogger } from "@pi-via-discord/observability";
+import { type PlatformAdapter, createAdapter } from "@pi-via-discord/platform";
 import {
   type AuditContext,
   MIGRATIONS_DIR,
@@ -32,7 +32,7 @@ import {
   createWorkspaceRepo,
   openDatabase,
   runMigrations,
-} from "@pi-discord/storage";
+} from "@pi-via-discord/storage";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import { type PendingDm, type RecoveryContext, recoveryStages } from "../../src/recovery/index.js";
 
@@ -72,7 +72,7 @@ function makeMinConfig(home: string): Config {
 }
 
 async function setupHarness(): Promise<Harness> {
-  const dir = await mkdtemp(path.join(tmpdir(), "pi-discord-drv-"));
+  const dir = await mkdtemp(path.join(tmpdir(), "pi-via-discord-drv-"));
   const config = makeMinConfig(dir);
   const dbPath = config.storage.dbPath;
   if (!dbPath) throw new Error("test harness must set storage.dbPath");

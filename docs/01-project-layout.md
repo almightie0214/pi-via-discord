@@ -22,7 +22,7 @@
 ## 2. 디렉토리 구조
 
 ```
-pi-discord/
+pi-via-discord/
 ├─ package.json                         # root, workspaces 정의
 ├─ package-lock.json
 ├─ tsconfig.base.json                   # 공통 tsconfig
@@ -40,19 +40,19 @@ pi-discord/
 ├─ LICENSE                              # MIT
 │
 ├─ packages/
-│  ├─ cli/                              # @pi-discord/cli — bin entry
-│  ├─ core/                             # @pi-discord/core — orchestrator, lane router
-│  ├─ storage/                          # @pi-discord/storage — sqlite, repositories
-│  ├─ discord/                          # @pi-discord/discord — bot, gateway, renderer
-│  ├─ git/                              # @pi-discord/git — worktree, hooks
-│  ├─ pi-runner/                        # @pi-discord/pi-runner — child pi spawn, RPC
-│  ├─ approval/                         # @pi-discord/approval — fingerprint, gate
-│  ├─ platform/                         # @pi-discord/platform — PlatformAdapter
-│  ├─ redaction/                        # @pi-discord/redaction — stream redactor
-│  ├─ observability/                    # @pi-discord/observability — pino, metrics
-│  ├─ config/                           # @pi-discord/config — zod schemas, loader
-│  ├─ types/                            # @pi-discord/types — shared types only
-│  └─ test-utils/                       # @pi-discord/test-utils (private, devDep)
+│  ├─ cli/                              # @pi-via-discord/cli — bin entry
+│  ├─ core/                             # @pi-via-discord/core — orchestrator, lane router
+│  ├─ storage/                          # @pi-via-discord/storage — sqlite, repositories
+│  ├─ discord/                          # @pi-via-discord/discord — bot, gateway, renderer
+│  ├─ git/                              # @pi-via-discord/git — worktree, hooks
+│  ├─ pi-runner/                        # @pi-via-discord/pi-runner — child pi spawn, RPC
+│  ├─ approval/                         # @pi-via-discord/approval — fingerprint, gate
+│  ├─ platform/                         # @pi-via-discord/platform — PlatformAdapter
+│  ├─ redaction/                        # @pi-via-discord/redaction — stream redactor
+│  ├─ observability/                    # @pi-via-discord/observability — pino, metrics
+│  ├─ config/                           # @pi-via-discord/config — zod schemas, loader
+│  ├─ types/                            # @pi-via-discord/types — shared types only
+│  └─ test-utils/                       # @pi-via-discord/test-utils (private, devDep)
 │
 ├─ docs/
 │  ├─ implementation/                   # 이 spec 묶음 (00 ~ 15, 99)
@@ -119,7 +119,7 @@ packages/<name>/
 
 ```json
 {
-  "name": "pi-discord",
+  "name": "pi-via-discord",
   "version": "0.0.0",
   "private": true,
   "type": "module",
@@ -133,11 +133,11 @@ packages/<name>/
   ],
   "scripts": {
     "build": "npm run build:types && npm run build:foundation && npm run build:domain && npm run build:runtime && npm run build:cli",
-    "build:types": "npm run build -w @pi-discord/types",
-    "build:foundation": "npm run build -w @pi-discord/platform && npm run build -w @pi-discord/config && npm run build -w @pi-discord/redaction && npm run build -w @pi-discord/observability",
-    "build:domain": "npm run build -w @pi-discord/storage && npm run build -w @pi-discord/git && npm run build -w @pi-discord/approval",
-    "build:runtime": "npm run build -w @pi-discord/pi-runner && npm run build -w @pi-discord/discord && npm run build -w @pi-discord/core",
-    "build:cli": "npm run build -w @pi-discord/cli",
+    "build:types": "npm run build -w @pi-via-discord/types",
+    "build:foundation": "npm run build -w @pi-via-discord/platform && npm run build -w @pi-via-discord/config && npm run build -w @pi-via-discord/redaction && npm run build -w @pi-via-discord/observability",
+    "build:domain": "npm run build -w @pi-via-discord/storage && npm run build -w @pi-via-discord/git && npm run build -w @pi-via-discord/approval",
+    "build:runtime": "npm run build -w @pi-via-discord/pi-runner && npm run build -w @pi-via-discord/discord && npm run build -w @pi-via-discord/core",
+    "build:cli": "npm run build -w @pi-via-discord/cli",
     "test": "vitest run",
     "test:watch": "vitest",
     "test:coverage": "vitest run --coverage",
@@ -181,11 +181,11 @@ types → foundation(platform/config/redaction/observability) → domain(storage
 
 ## 5. Package package.json template
 
-각 패키지는 다음 template을 따른다. `@pi-discord/storage`를 예로:
+각 패키지는 다음 template을 따른다. `@pi-via-discord/storage`를 예로:
 
 ```json
 {
-  "name": "@pi-discord/storage",
+  "name": "@pi-via-discord/storage",
   "version": "0.0.0",
   "private": true,
   "type": "module",
@@ -206,16 +206,16 @@ types → foundation(platform/config/redaction/observability) → domain(storage
     "typecheck": "tsc --noEmit"
   },
   "dependencies": {
-    "@pi-discord/types": "*",
-    "@pi-discord/platform": "*",
-    "@pi-discord/observability": "*",
+    "@pi-via-discord/types": "*",
+    "@pi-via-discord/platform": "*",
+    "@pi-via-discord/observability": "*",
     "better-sqlite3": "^11.5.0",
     "proper-lockfile": "^4.1.2",
     "ulid": "^2.3.0",
     "zod": "^3.23.8"
   },
   "devDependencies": {
-    "@pi-discord/test-utils": "*",
+    "@pi-via-discord/test-utils": "*",
     "@types/better-sqlite3": "^7.6.12",
     "@types/proper-lockfile": "^4.1.4"
   }
@@ -224,17 +224,17 @@ types → foundation(platform/config/redaction/observability) → domain(storage
 
 워크스페이스 내부 의존성은 `"*"` 또는 `"workspace:*"` 표기. npm workspaces는 `"*"`를 지원하며 자동으로 workspace 내 패키지로 연결 (단, npm install 시 `--install-strategy=hoisted` 또는 기본 동작).
 
-### bin 패키지 (`@pi-discord/cli`) 추가 필드
+### bin 패키지 (`@pi-via-discord/cli`) 추가 필드
 
 ```json
 {
-  "name": "@pi-discord/cli",
+  "name": "@pi-via-discord/cli",
   "bin": {
-    "pi-discord": "./dist/bin/pi-discord.js"
+    "pi-via-discord": "./dist/bin/pi-via-discord.js"
   },
   "files": ["dist"],
   "scripts": {
-    "build": "tsup src/bin/pi-discord.ts --format esm --dts --clean --tsconfig tsconfig.build.json && node ../../scripts/chmod-bin.mjs dist/bin/pi-discord.js"
+    "build": "tsup src/bin/pi-via-discord.ts --format esm --dts --clean --tsconfig tsconfig.build.json && node ../../scripts/chmod-bin.mjs dist/bin/pi-via-discord.js"
   }
 }
 ```
@@ -246,7 +246,7 @@ import { main } from "../main.js";
 main(process.argv.slice(2));
 ```
 
-Windows에서는 npm이 `pi-discord.cmd` shim을 자동 생성한다. shebang은 무시되고 cmd가 node 호출한다. POSIX 실행권한 부여는 `chmod`를 직접 npm script에 박지 않고 `scripts/chmod-bin.mjs`로 처리한다. 이 스크립트는 Windows에서는 no-op, POSIX에서는 `chmod 755`를 수행한다.
+Windows에서는 npm이 `pi-via-discord.cmd` shim을 자동 생성한다. shebang은 무시되고 cmd가 node 호출한다. POSIX 실행권한 부여는 `chmod`를 직접 npm script에 박지 않고 `scripts/chmod-bin.mjs`로 처리한다. 이 스크립트는 Windows에서는 no-op, POSIX에서는 `chmod 755`를 수행한다.
 
 ## 6. tsconfig.base.json
 
@@ -489,13 +489,13 @@ export default defineConfig({
   target: "node20",
   platform: "node",
   tsconfig: "./tsconfig.build.json",
-  external: [/^@pi-discord\//, /^node:/],
+  external: [/^@pi-via-discord\//, /^node:/],
 });
 ```
 
 `external`로 workspace 내부 패키지는 번들에 포함하지 않음. node:* 도 external (당연).
 
-`@pi-discord/cli`만 entry가 `src/bin/pi-discord.ts`. tsup이 shebang 자동 보존 (tsup 8.x 기본 동작).
+`@pi-via-discord/cli`만 entry가 `src/bin/pi-via-discord.ts`. tsup이 shebang 자동 보존 (tsup 8.x 기본 동작).
 
 ## 10. .gitignore
 
@@ -515,7 +515,7 @@ Thumbs.db
 *.swp
 
 # Local data
-.pi-discord/
+.pi-via-discord/
 *.sqlite
 *.sqlite-journal
 *.sqlite-wal
@@ -650,7 +650,7 @@ CI는 이 한 줄(`bash scripts/ci-check.sh`)로 충분.
 ## 18. AGENTS.md (root)
 
 ```markdown
-# pi-discord agent context
+# pi-via-discord agent context
 
 This repository implements a Discord bot for the pi coding agent.
 
@@ -659,7 +659,7 @@ This repository implements a Discord bot for the pi coding agent.
 - Always read `docs/implementation/00-overview.md` first.
 - For each task, find the matching spec under `docs/implementation/` and read its §1~§5 before coding.
 - Use `npm run typecheck` and `npm run check` after every file change.
-- Never write to `.pi-discord/` directories — that's runtime state.
+- Never write to `.pi-via-discord/` directories — that's runtime state.
 - Tests use vitest. Run `npm test -- --reporter=verbose` for output.
 
 ## Source of truth
@@ -685,7 +685,7 @@ Prerequisites:
 Clone & install:
 \`\`\`
 git clone <repo>
-cd pi-discord
+cd pi-via-discord
 npm install
 \`\`\`
 
@@ -717,13 +717,13 @@ npm run check:fix    # auto-fix
 
 Run locally (after build):
 \`\`\`
-DISCORD_TOKEN=... PI_DISCORD_OWNER_USER_ID=... node packages/cli/dist/bin/pi-discord.js start
+DISCORD_TOKEN=... PI_VIA_DISCORD_OWNER_USER_ID=... node packages/cli/dist/bin/pi-via-discord.js start
 \`\`\`
 
-Or via npm link for global `pi-discord` binary:
+Or via npm link for global `pi-via-discord` binary:
 \`\`\`
 cd packages/cli && npm link
-pi-discord start
+pi-via-discord start
 \`\`\`
 ```
 
@@ -755,7 +755,7 @@ pi-discord start
 | Git CLI | `git` | `>=2.30.0` | startup check |
 | pi CLI | `pi` | `>=0.73.0` unless §07 supersedes with higher minimum | startup `pi --version` + probe |
 | Windows supervisor toolchain | Go | `>=1.22 <1.27`; only needed to build missing Windows prebuilt helper | Windows CI + local fallback build |
-| Windows supervisor release | `pi-discord-win-supervisor.exe` | prebuilt binary must be included in npm release package | release acceptance gate |
+| Windows supervisor release | `pi-via-discord-win-supervisor.exe` | prebuilt binary must be included in npm release package | release acceptance gate |
 
 Package-specific `package.json` files may use caret ranges matching the table, but must not widen major versions. Raising a major version, lowering a minimum version, or changing the Go/Node/pi floor requires design-change review.
 
@@ -806,7 +806,7 @@ npm test            # 0 failures (테스트가 아직 없다면 0 tests)
 
 ### 설계 변경 필수
 
-- 패키지 이름 변경 (`@pi-discord/*` scope는 박힘)
+- 패키지 이름 변경 (`@pi-via-discord/*` scope는 박힘)
 - 패키지 의존 그래프 변경 (§3) — 순환 의존 생기는 변경
 - TypeScript strict 옵션 완화 (`noUncheckedIndexedAccess: false` 등)
 - Node 버전 변경

@@ -2,9 +2,9 @@ import { mkdtemp, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import path from "node:path";
 import { setTimeout as sleep } from "node:timers/promises";
-import type { Config } from "@pi-discord/config";
-import { createProtectedBranchChecker } from "@pi-discord/git";
-import { createMetricsRegistry, createNoopLogger } from "@pi-discord/observability";
+import type { Config } from "@pi-via-discord/config";
+import { createProtectedBranchChecker } from "@pi-via-discord/git";
+import { createMetricsRegistry, createNoopLogger } from "@pi-via-discord/observability";
 import {
   type AuditContext,
   type Database,
@@ -16,7 +16,7 @@ import {
   createWorkspaceRepo,
   openDatabase,
   runMigrations,
-} from "@pi-discord/storage";
+} from "@pi-via-discord/storage";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import {
   type ApprovalService,
@@ -141,7 +141,7 @@ async function setupHarness(
     timeouts?: Partial<Config["approval"]["timeouts"]>;
   } = {},
 ): Promise<Harness> {
-  const dir = await mkdtemp(path.join(tmpdir(), "pi-discord-app-"));
+  const dir = await mkdtemp(path.join(tmpdir(), "pi-via-discord-app-"));
   const dbPath = path.join(dir, "test.sqlite");
   const db = await openDatabase({ path: dbPath });
   await runMigrations({

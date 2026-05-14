@@ -1,4 +1,4 @@
-# pi-discord
+# pi-via-discord
 
 *Read this in [English](./README.md).*
 
@@ -17,7 +17,7 @@
   오래 걸리는 작업이 컨텍스트를 잃지 않는다.
 - **워크스페이스를 가로지르는 메모리 스택** *(선택)* — 세 개의 pi 익스텐션
   (`pi-hermes-memory`, `pi-llm-wiki`, `graphify`) 으로 프로젝트별 위키,
-  코드 그래프 인덱스, 구조화된 노트 저장소를 `~/.pi-discord/shared/` 아래에
+  코드 그래프 인덱스, 구조화된 노트 저장소를 `~/.pi-via-discord/shared/` 아래에
   엮는다. 각 worktree 안의 junction이 그것들을 워크스페이스 안의 로컬
   경로처럼 pi에게 보여준다.
 - **태스크마다 git worktree** — 모든 스레드는 프로젝트 메인 브랜치에서
@@ -69,12 +69,12 @@ kill을 통해서도 컨텍스트는 보존된다.
 | [`graphifyy`](https://pypi.org/project/graphifyy/) (pi 스킬 — 설치하면 `graphify` 바이너리로 노출됨) | 코드 그래프 인덱스 (함수, 호출자, 의존성) | **프로젝트별** |
 
 봇은 이렇게 배선한다:
-- **Hermes** 는 `~/.pi-discord/shared/hermes-memory/` 에 쓴다 — 모든 프로젝트
+- **Hermes** 는 `~/.pi-via-discord/shared/hermes-memory/` 에 쓴다 — 모든 프로젝트
   공통의 전역 저장소다.
-- **Wiki** 는 `~/.pi-discord/shared/wiki/<projectId>/` 에 쓴다 — 페이지는
+- **Wiki** 는 `~/.pi-via-discord/shared/wiki/<projectId>/` 에 쓴다 — 페이지는
   만들어진 프로젝트 안에서만 보인다. 프로젝트 A에서 만든 "Bot Memory Stack"
   페이지는 프로젝트 B에서 안 보인다.
-- **Graphify** 는 `~/.pi-discord/shared/graphify-out/<projectId>/` 에 쓴다 —
+- **Graphify** 는 `~/.pi-via-discord/shared/graphify-out/<projectId>/` 에 쓴다 —
   같은 프로젝트별 네임스페이싱.
 
 각 worktree 안에서 봇은 파일시스템 junction (`shared/wiki`,
@@ -86,7 +86,7 @@ kill을 통해서도 컨텍스트는 보존된다.
 
 ### 승인 모델
 
-pi LLM이 시도하는 모든 도구 호출은 `pi-discord-policy.ts` 의 `tool_call`
+pi LLM이 시도하는 모든 도구 호출은 `pi-via-discord-policy.ts` 의 `tool_call`
 훅을 거친다. 훅이 액션을 분류한다:
 
 - **저위험** (읽기 전용: `read`, `git_status`, `git_diff`, 위키 `_search`,
@@ -108,7 +108,7 @@ pi LLM이 시도하는 모든 도구 호출은 `pi-discord-policy.ts` 의 `tool_
 
 ### 세션 분기
 
-pi 세션은 `~/.pi-discord/pi-sessions/<workspaceId>/` 의 JSONL 파일들이다.
+pi 세션은 `~/.pi-via-discord/pi-sessions/<workspaceId>/` 의 JSONL 파일들이다.
 봇이 슬래시 커맨드로 그 트리를 노출한다:
 
 - `/pi tree` — 이 워크스페이스의 세션 목록을 id, 첫 user 프롬프트, 마지막
@@ -137,7 +137,7 @@ pi 세션은 `~/.pi-discord/pi-sessions/<workspaceId>/` 의 JSONL 파일들이�
   # 또는 npm
   npm install -g @earendil-works/pi-coding-agent
   ```
-  `pi-discord start` 를 돌릴 쉘에서 `pi --version` 으로 확인.
+  `pi-via-discord start` 를 돌릴 쉘에서 `pi --version` 으로 확인.
 - **디스코드 애플리케이션 + 봇 유저** — [디스코드 앱 만들기](#디스코드-앱-만들기) 참고.
 
 **Windows 11** 과 **POSIX (Linux / macOS)** 에서 검증됨. Windows에서는 봇이
@@ -164,16 +164,16 @@ bash 도구가 동작한다).
 5. 생성된 URL을 열어서 봇을 서버에 초대.
 6. **General Information** 에서 **Application ID** 복사.
 
-## pi-discord 설치
+## pi-via-discord 설치
 
 ```bash
-git clone https://github.com/almightie0214/pi-by-discord.git
-cd pi-by-discord
+git clone https://github.com/almightie0214/pi-via-discord.git
+cd pi-via-discord
 npm install
 npm run build
 ```
 
-전역 `pi-discord` 바이너리를 `PATH` 에 두려면:
+전역 `pi-via-discord` 바이너리를 `PATH` 에 두려면:
 
 ```bash
 cd packages/cli
@@ -197,13 +197,13 @@ uv tool install graphifyy    # 또는: pipx install graphifyy / pip install --us
 graphify install --platform pi
 ```
 
-그리고 pi-discord에 로드하라고 알려준다 — 환경변수든 설정 파일이든 (env가
+그리고 pi-via-discord에 로드하라고 알려준다 — 환경변수든 설정 파일이든 (env가
 우선):
 
 ```bash
 # .env
-PI_DISCORD_USER_EXTENSIONS=pi-hermes-memory,pi-llm-wiki
-PI_DISCORD_USER_SKILLS=graphify
+PI_VIA_DISCORD_USER_EXTENSIONS=pi-hermes-memory,pi-llm-wiki
+PI_VIA_DISCORD_USER_SKILLS=graphify
 ```
 
 bootstrap이 각 이름을 설치 위치로 resolve해서 모든 pi 자식에 `--extension
@@ -218,22 +218,22 @@ bootstrap이 각 이름을 설치 위치로 resolve해서 모든 pi 자식에 `-
 |---|---|---|
 | `DISCORD_TOKEN` | 예 | 개발자 포털에서 받은 봇 토큰. |
 | `DISCORD_APPLICATION_ID` | 예 | 애플리케이션 snowflake (17~20 자리). |
-| `PI_DISCORD_HOME` | 권장 | SQLite, worktree, 세션, shared 메모리가 사는 곳. 기본값 `~/.pi-discord`. |
-| `PI_DISCORD_OWNER_USER_ID` | 선택 | 사용자의 디스코드 user snowflake. 설정하면 첫 시작 때 자동으로 페어링한다. |
+| `PI_VIA_DISCORD_HOME` | 권장 | SQLite, worktree, 세션, shared 메모리가 사는 곳. 기본값 `~/.pi-via-discord`. |
+| `PI_VIA_DISCORD_OWNER_USER_ID` | 선택 | 사용자의 디스코드 user snowflake. 설정하면 첫 시작 때 자동으로 페어링한다. |
 
 선택 fine-tuning:
 
 | 변수 | 설명 |
 |---|---|
 | `PI_COMMAND` | `pi` 바이너리의 절대 경로. 기본값: `PATH` 검색 → npm 글로벌. |
-| `PI_DISCORD_USER_EXTENSIONS` | 로드할 pi 익스텐션 패키지 이름 CSV (메모리 스택). |
-| `PI_DISCORD_USER_SKILLS` | 로드할 pi 스킬 이름 CSV (예: `graphify`). |
-| `PI_DISCORD_PROVIDER_ENV_ALLOW` | pi 자식에 전달할 provider env key (예: `OPENAI_API_KEY`) CSV. 기본: 차단. |
-| `PI_DISCORD_CHILD_ENV_EXTRA_ALLOW` | pi 자식에 전달할 추가 env key CSV. |
-| `PI_DISCORD_PROTECTED_BRANCHES` | push/force-push 부터 보호되는 브랜치 이름 CSV (기본: `main,master`). |
-| `PI_DISCORD_LOG_LEVEL` | `trace` / `debug` / `info` (기본) / `warn` / `error` / `fatal`. |
-| `PI_DISCORD_LOG_QUIET` | `1` / `true` — stdout 억제 (파일에는 계속 기록). |
-| `PI_DISCORD_LOG_RAW` | `1` / `true` — stdout 에 raw JSON (기본: 한 줄 pretty 포맷). |
+| `PI_VIA_DISCORD_USER_EXTENSIONS` | 로드할 pi 익스텐션 패키지 이름 CSV (메모리 스택). |
+| `PI_VIA_DISCORD_USER_SKILLS` | 로드할 pi 스킬 이름 CSV (예: `graphify`). |
+| `PI_VIA_DISCORD_PROVIDER_ENV_ALLOW` | pi 자식에 전달할 provider env key (예: `OPENAI_API_KEY`) CSV. 기본: 차단. |
+| `PI_VIA_DISCORD_CHILD_ENV_EXTRA_ALLOW` | pi 자식에 전달할 추가 env key CSV. |
+| `PI_VIA_DISCORD_PROTECTED_BRANCHES` | push/force-push 부터 보호되는 브랜치 이름 CSV (기본: `main,master`). |
+| `PI_VIA_DISCORD_LOG_LEVEL` | `trace` / `debug` / `info` (기본) / `warn` / `error` / `fatal`. |
+| `PI_VIA_DISCORD_LOG_QUIET` | `1` / `true` — stdout 억제 (파일에는 계속 기록). |
+| `PI_VIA_DISCORD_LOG_RAW` | `1` / `true` — stdout 에 raw JSON (기본: 한 줄 pretty 포맷). |
 
 환경변수가 없는 설정값 (JSON/yaml 설정 파일을 만들거나 기본값 수용):
 `runtime.piIdleKillMs` (4시간), `platform.mode` (`windows-native` / `wsl` /
@@ -245,43 +245,43 @@ bootstrap이 각 이름을 설치 위치로 resolve해서 모든 pi 자식에 `-
 ```env
 DISCORD_TOKEN=MTAxxxxxxxxxxxxxxxxxxxxx.GxxxxXxx
 DISCORD_APPLICATION_ID=111111111111111111
-PI_DISCORD_HOME=/home/me/.pi-discord
-PI_DISCORD_OWNER_USER_ID=999999999999999999
-PI_DISCORD_USER_EXTENSIONS=pi-hermes-memory,pi-llm-wiki
-PI_DISCORD_USER_SKILLS=graphify
+PI_VIA_DISCORD_HOME=/home/me/.pi-via-discord
+PI_VIA_DISCORD_OWNER_USER_ID=999999999999999999
+PI_VIA_DISCORD_USER_EXTENSIONS=pi-hermes-memory,pi-llm-wiki
+PI_VIA_DISCORD_USER_SKILLS=graphify
 ```
 
 ## 첫 시작
 
 ```bash
-pi-discord start
+pi-via-discord start
 ```
 
 이렇게 나와야 한다:
 
 ```
-pi-discord start: configuration validated
-  paths.home:            /home/me/.pi-discord
+pi-via-discord start: configuration validated
+  paths.home:            /home/me/.pi-via-discord
   discord.applicationId: 111111111111111111
-pi-discord ready=true.
+pi-via-discord ready=true.
 ```
 
-**`PI_DISCORD_OWNER_USER_ID` 가 설정 안된 경우:**
+**`PI_VIA_DISCORD_OWNER_USER_ID` 가 설정 안된 경우:**
 
 ```
-pi-discord ready=false — pairing wait mode. Owner must run /pair from DM.
+pi-via-discord ready=false — pairing wait mode. Owner must run /pair from DM.
 ```
 
 DM으로 페어링:
 ```bash
-pi-discord status      # 6글자짜리 새 페어링 코드를 출력
+pi-via-discord status      # 6글자짜리 새 페어링 코드를 출력
 ```
 디스코드에서 봇에 DM으로 `/pair <code>` 보내기. 봇이
 `Paired as owner (<your-id>)` 라고 답하고 즉시 ready 상태가 된다.
 
 또는 CLI에서 바로 (디스코드 라운드트립 없이):
 ```bash
-pi-discord set-owner --user-id <디스코드-user-snowflake>
+pi-via-discord set-owner --user-id <디스코드-user-snowflake>
 ```
 
 디스코드 user ID 얻는 법: **Settings → Advanced → Developer Mode → ON**, 그
@@ -300,7 +300,7 @@ pi를 굴리고 싶은 채널 안에서:
 - `remote` — 표준 git 원격 (기본: `origin`).
 - `skip-validation:true` — 원격 없는 로컬 전용 repo용.
 - `create:true` — 디렉토리가 없으면 만든다. 슬래시/역슬래시/드라이브 문자 없는
-  bare 이름과 같이 쓰면 봇이 새 repo를 `<PI_DISCORD_HOME>/workspaces/<name>/`
+  bare 이름과 같이 쓰면 봇이 새 repo를 `<PI_VIA_DISCORD_HOME>/workspaces/<name>/`
   아래에 두고, `git init` 한 뒤, 그 경로를 safe zone으로 자동 등록한다.
   임시 프로젝트에 좋다:
 
@@ -393,30 +393,30 @@ Deny면 pi가 차단을 본다. pi가 생성하는 동안 봇은 답장을 인�
 ## 운영자 CLI 레퍼런스
 
 ```
-pi-discord start                                       봇 실행.
+pi-via-discord start                                       봇 실행.
 
-pi-discord set-owner --user-id <id> [--force]          페어링 (또는 재페어링).
-pi-discord reset-pair --confirm                        오너 초기화, 길드 + 협업자는 유지.
-pi-discord hard-reset --confirm                        모든 것 초기화.
+pi-via-discord set-owner --user-id <id> [--force]          페어링 (또는 재페어링).
+pi-via-discord reset-pair --confirm                        오너 초기화, 길드 + 협업자는 유지.
+pi-via-discord hard-reset --confirm                        모든 것 초기화.
 
-pi-discord allow-guild --guild-id <id>                 길드를 whitelist에 추가.
-pi-discord revoke-guild --guild-id <id>                길드를 whitelist에서 제거.
-pi-discord list-guilds                                 길드 whitelist 출력.
+pi-via-discord allow-guild --guild-id <id>                 길드를 whitelist에 추가.
+pi-via-discord revoke-guild --guild-id <id>                길드를 whitelist에서 제거.
+pi-via-discord list-guilds                                 길드 whitelist 출력.
 
-pi-discord add-collaborator --user-id <id> --role <viewer|contributor> [--note <text>]
-pi-discord remove-collaborator --user-id <id>
-pi-discord list-collaborators
+pi-via-discord add-collaborator --user-id <id> --role <viewer|contributor> [--note <text>]
+pi-via-discord remove-collaborator --user-id <id>
+pi-via-discord list-collaborators
 
-pi-discord status [--json]                             페어링 상태 출력.
+pi-via-discord status [--json]                             페어링 상태 출력.
 
-pi-discord --version | --help
+pi-via-discord --version | --help
 ```
 
 ## 데이터 레이아웃
 
 ```
-~/.pi-discord/
-├─ pi-discord.sqlite                 봇 상태 — 페어링, 프로젝트, 워크스페이스, 잡, safe path.
+~/.pi-via-discord/
+├─ pi-via-discord.sqlite                 봇 상태 — 페어링, 프로젝트, 워크스페이스, 잡, safe path.
 ├─ pi-child-home/                    pi 자식의 HOME. 시작할 때마다 재생성.
 │   └─ .pi/agent/
 │       ├─ auth.json                 실제 ~/.pi/agent/auth.json 에서 미러링.
@@ -424,11 +424,11 @@ pi-discord --version | --help
 │       ├─ settings.json             미러링 (npm 설치된 pi 익스텐션 목록).
 │       ├─ skills/                   미러링된 auto-discovery 디렉토리.
 │       ├─ prompt-templates/         미러링.
-│       └─ hermes-memory-config.json 봇이 작성: memoryDir 을 ~/.pi-discord/shared/hermes-memory/ 로.
+│       └─ hermes-memory-config.json 봇이 작성: memoryDir 을 ~/.pi-via-discord/shared/hermes-memory/ 로.
 ├─ pi-sessions/<wsId>/                pi 세션 JSONL 파일들. `/pi tree` 가 여기서 읽는다.
 ├─ worktrees/<wsId>/                  봇이 태스크마다 만드는 git worktree.
-│   ├─ shared/wiki/                   (junction → ~/.pi-discord/shared/wiki/<projectId>/)
-│   └─ shared/graphify-out/           (junction → ~/.pi-discord/shared/graphify-out/<projectId>/)
+│   ├─ shared/wiki/                   (junction → ~/.pi-via-discord/shared/wiki/<projectId>/)
+│   └─ shared/graphify-out/           (junction → ~/.pi-via-discord/shared/graphify-out/<projectId>/)
 ├─ workspaces/                        `/project bind create:true <bare-name>` 으로 자동 생성된 프로젝트 repo.
 ├─ shared/
 │   ├─ hermes-memory/                 워크스페이스를 가로지르는 구조화 노트 저장소.
@@ -436,13 +436,13 @@ pi-discord --version | --help
 │   └─ graphify-out/<projectId>/      프로젝트별 코드 그래프 인덱스.
 ├─ quarantine/                        실패한/위험한 worktree 가 격리된 곳.
 └─ logs/
-    ├─ pi-discord.log                 루트 봇 로그 (rotate, 16 MiB × 5).
+    ├─ pi-via-discord.log                 루트 봇 로그 (rotate, 16 MiB × 5).
     └─ <wsId>/<jobId>.log             잡별 로그 (pi 자식 실행마다 파일 하나).
 ```
 
 봇이 멈춘 상태에서 안전하게 지울 수 있는 것: `pi-child-home/` (다음 시작에서
 재생성), 닫힌 워크스페이스의 `worktrees/<wsId>/`, `quarantine/`. 공장 초기화
-의도가 아니면 `pi-discord.sqlite` 는 건드리지 말 것. 메모리 전체를 날리는
+의도가 아니면 `pi-via-discord.sqlite` 는 건드리지 말 것. 메모리 전체를 날리는
 의도가 아니면 `shared/` 도 건드리지 말 것.
 
 ## 보안 모델
@@ -458,8 +458,8 @@ pi-discord --version | --help
   최소화하기 위해 `--offline --no-themes --no-context-files` 로 spawn 된다.
 - **Provider env 는 명시적 opt-in** — `OPENAI_API_KEY`, `ANTHROPIC_API_KEY`
   등은 pi 자식 env에서 기본적으로 제거된다. 키마다
-  `PI_DISCORD_PROVIDER_ENV_ALLOW` 로 opt-in.
-- **보호 브랜치** — `main`/`master` (`PI_DISCORD_PROTECTED_BRANCHES` 로 설정
+  `PI_VIA_DISCORD_PROVIDER_ENV_ALLOW` 로 opt-in.
+- **보호 브랜치** — `main`/`master` (`PI_VIA_DISCORD_PROTECTED_BRANCHES` 로 설정
   가능) 는 명시 승인 없이는 push 불가, force-push 는 무조건 매번 묻는다.
 - **신뢰된 프로젝트 존** — `/safe-path` 는 프로젝트별이고 SQLite에 저장된다.
   safe path는 그 안의 `fs.edit` / `fs.write` / `fs.read` 와 *그 경로만*

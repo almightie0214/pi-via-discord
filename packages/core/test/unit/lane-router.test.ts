@@ -1,6 +1,6 @@
-import type { Config } from "@pi-discord/config";
-import { createNoopLogger } from "@pi-discord/observability";
-import type { WorkspaceRow } from "@pi-discord/storage";
+import type { Config } from "@pi-via-discord/config";
+import { createNoopLogger } from "@pi-via-discord/observability";
+import type { WorkspaceRow } from "@pi-via-discord/storage";
 import { describe, expect, it } from "vitest";
 import {
   createLaneRouter,

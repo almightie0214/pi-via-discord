@@ -34,8 +34,8 @@ const SecurityConfigSchema = z.object({
 });
 
 const BotIdentitySchema = z.object({
-  name: z.string().min(1).default("pi-discord"),
-  email: z.string().min(1).default("pi-discord@localhost"),
+  name: z.string().min(1).default("pi-via-discord"),
+  email: z.string().min(1).default("pi-via-discord@localhost"),
 });
 
 const DiscordUserMappingSchema = z.record(
@@ -58,7 +58,7 @@ const GitConfigSchema = z.object({
 });
 
 const StorageConfigSchema = z.object({
-  /** Absolute path to the SQLite file. Defaults to `${paths.home}/pi-discord.sqlite` if absent. */
+  /** Absolute path to the SQLite file. Defaults to `${paths.home}/pi-via-discord.sqlite` if absent. */
   dbPath: z.string().min(1).optional(),
   /** Root directory for git worktrees. Defaults to `${paths.home}/worktrees`. */
   worktreeRoot: z.string().min(1).optional(),

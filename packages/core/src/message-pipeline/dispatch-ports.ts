@@ -1,4 +1,4 @@
-import type { WorkspaceRow } from "@pi-discord/storage";
+import type { WorkspaceRow } from "@pi-via-discord/storage";
 import type { WorkspaceRole } from "./lane-router.js";
 import type { DebounceBatch, FilteredMessage, NLClassification } from "./types.js";
 

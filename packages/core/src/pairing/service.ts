@@ -1,12 +1,12 @@
 import { createHash, randomInt, timingSafeEqual } from "node:crypto";
 import { hostname } from "node:os";
-import type { Config } from "@pi-discord/config";
-import type { Logger, MetricsRegistry } from "@pi-discord/observability";
+import type { Config } from "@pi-via-discord/config";
+import type { Logger, MetricsRegistry } from "@pi-via-discord/observability";
 import {
   type AuditContext,
   type Database,
   createSettingsRepo,
-} from "@pi-discord/storage";
+} from "@pi-via-discord/storage";
 import { ulid } from "ulid";
 import {
   AlreadyPaired,

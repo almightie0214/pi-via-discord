@@ -1,6 +1,6 @@
 import { readFileSync } from "node:fs";
 import path from "node:path";
-import type { Config } from "@pi-discord/config";
+import type { Config } from "@pi-via-discord/config";
 import { describe, expect, it } from "vitest";
 import {
   builtinNLPatterns,

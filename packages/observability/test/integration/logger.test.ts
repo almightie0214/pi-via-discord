@@ -10,7 +10,7 @@ describe("createRootLogger — JSONL output", () => {
   let filePath: string;
 
   beforeEach(async () => {
-    dir = await mkdtemp(path.join(tmpdir(), "pi-discord-logger-"));
+    dir = await mkdtemp(path.join(tmpdir(), "pi-via-discord-logger-"));
     filePath = path.join(dir, "main.log");
   });
 
@@ -83,7 +83,7 @@ describe("createRootLogger — secret redaction (acceptance)", () => {
   let filePath: string;
 
   beforeEach(async () => {
-    dir = await mkdtemp(path.join(tmpdir(), "pi-discord-logger-redact-"));
+    dir = await mkdtemp(path.join(tmpdir(), "pi-via-discord-logger-redact-"));
     filePath = path.join(dir, "main.log");
   });
 

@@ -1,10 +1,10 @@
 // docs/14-recovery-spec.md §2.
 
-import type { Config } from "@pi-discord/config";
-import type { Logger, MetricsRegistry } from "@pi-discord/observability";
-import type { PlatformAdapter } from "@pi-discord/platform";
-import type { CompiledPatternSet } from "@pi-discord/redaction";
-import type { Database, SettingsRepo } from "@pi-discord/storage";
+import type { Config } from "@pi-via-discord/config";
+import type { Logger, MetricsRegistry } from "@pi-via-discord/observability";
+import type { PlatformAdapter } from "@pi-via-discord/platform";
+import type { CompiledPatternSet } from "@pi-via-discord/redaction";
+import type { Database, SettingsRepo } from "@pi-via-discord/storage";
 
 export type RecoveryStage =
   | "open_db"
@@ -64,7 +64,7 @@ export interface RecoveryWarning {
  * docs/14-recovery-spec.md §2 RecoveryContext.
  *
  * `discordClient` and friends are typed `unknown` here because the real
- * Discord client lives in `@pi-discord/discord` (M12) and we keep this
+ * Discord client lives in `@pi-via-discord/discord` (M12) and we keep this
  * package from depending on it. Stages 12–17 receive a `DiscordRecoveryPort`
  * instead of the raw client; recoverAndStart() injects the port.
  */

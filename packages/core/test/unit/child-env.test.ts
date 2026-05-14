@@ -1,6 +1,6 @@
-import type { Config } from "@pi-discord/config";
-import { type CommitAuthorBuilder, createCommitAuthorBuilder } from "@pi-discord/git";
-import type { BuildEnvOptions, PlatformAdapter } from "@pi-discord/platform";
+import type { Config } from "@pi-via-discord/config";
+import { type CommitAuthorBuilder, createCommitAuthorBuilder } from "@pi-via-discord/git";
+import type { BuildEnvOptions, PlatformAdapter } from "@pi-via-discord/platform";
 import { describe, expect, it } from "vitest";
 import { CHILD_ENV_BLOCK_PATTERNS, createChildEnvBuilder } from "../../src/job-runtime/index.js";
 
@@ -109,7 +109,7 @@ describe("ChildEnvBuilder — explicit env handling", () => {
     expect(env.GOOGLE_API_KEY).toBeUndefined();
   });
 
-  it("does NOT smuggle external PI_DISCORD_* through the parent env", () => {
+  it("does NOT smuggle external PI_VIA_DISCORD_* through the parent env", () => {
     const builder = createChildEnvBuilder({
       platform: fakePlatform(),
       config: fakeConfig(),
@@ -117,14 +117,14 @@ describe("ChildEnvBuilder — explicit env handling", () => {
       piChildHome: PI_CHILD_HOME,
       sourceEnv: {
         PATH: "/bin",
-        PI_DISCORD_FOO: "smuggled",
+        PI_VIA_DISCORD_FOO: "smuggled",
       },
     });
     const env = builder.build(buildArgs);
-    expect(env.PI_DISCORD_FOO).toBeUndefined();
+    expect(env.PI_VIA_DISCORD_FOO).toBeUndefined();
   });
 
-  it("injects PI_DISCORD_* identity fields", () => {
+  it("injects PI_VIA_DISCORD_* identity fields", () => {
     const builder = createChildEnvBuilder({
       platform: fakePlatform(),
       config: fakeConfig(),
@@ -133,12 +133,12 @@ describe("ChildEnvBuilder — explicit env handling", () => {
       sourceEnv: { PATH: "/bin" },
     });
     const env = builder.build(buildArgs);
-    expect(env.PI_DISCORD_WORKSPACE_ID).toBe("ws-1");
-    expect(env.PI_DISCORD_JOB_ID).toBe("job-1");
-    expect(env.PI_DISCORD_WORKTREE).toBe("/worktree");
-    expect(env.PI_DISCORD_PROJECT_REPO).toBe("/repo");
-    expect(env.PI_DISCORD_REQUESTED_BY).toBe("u-1");
-    expect(env.PI_DISCORD_PROTECTED_BRANCHES).toBe(JSON.stringify(["main"]));
+    expect(env.PI_VIA_DISCORD_WORKSPACE_ID).toBe("ws-1");
+    expect(env.PI_VIA_DISCORD_JOB_ID).toBe("job-1");
+    expect(env.PI_VIA_DISCORD_WORKTREE).toBe("/worktree");
+    expect(env.PI_VIA_DISCORD_PROJECT_REPO).toBe("/repo");
+    expect(env.PI_VIA_DISCORD_REQUESTED_BY).toBe("u-1");
+    expect(env.PI_VIA_DISCORD_PROTECTED_BRANCHES).toBe(JSON.stringify(["main"]));
   });
 
   it("provider env stays blocked unless allowlisted AND added to childEnvExtraAllow", () => {

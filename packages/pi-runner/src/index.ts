@@ -12,7 +12,7 @@ const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
 
 /**
- * Absolute path to the pi-discord policy extension TypeScript file. Pi reads
+ * Absolute path to the pi-via-discord policy extension TypeScript file. Pi reads
  * the file from disk at child spawn; nothing in this package is bundled into
  * the extension itself.
  */
@@ -20,5 +20,5 @@ export const POLICY_EXTENSION_PATH = path.resolve(
   __dirname,
   "..",
   "extensions",
-  "pi-discord-policy.ts",
+  "pi-via-discord-policy.ts",
 );

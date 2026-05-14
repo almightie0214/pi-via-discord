@@ -1,18 +1,18 @@
-import type { Config } from "@pi-discord/config";
-import type { Logger, MetricsRegistry } from "@pi-discord/observability";
+import type { Config } from "@pi-via-discord/config";
+import type { Logger, MetricsRegistry } from "@pi-via-discord/observability";
 import type {
   Database,
   InboxRepo,
   MessageCursorRepo,
   OutboxRepo,
   WorkspaceRow,
-} from "@pi-discord/storage";
+} from "@pi-via-discord/storage";
 import {
   createInboxRepo,
   createMessageCursorRepo,
   createOutboxRepo,
   pad19,
-} from "@pi-discord/storage";
+} from "@pi-via-discord/storage";
 import type { PairingService } from "../pairing/index.js";
 import type { ProjectService } from "../project/index.js";
 import type { WorkspaceService } from "../workspace/index.js";

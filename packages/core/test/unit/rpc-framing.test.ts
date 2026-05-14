@@ -1,6 +1,6 @@
 import { readFileSync } from "node:fs";
 import path from "node:path";
-import { createNoopLogger } from "@pi-discord/observability";
+import { createNoopLogger } from "@pi-via-discord/observability";
 import { describe, expect, it } from "vitest";
 import {
   PiRpcProtocolError,

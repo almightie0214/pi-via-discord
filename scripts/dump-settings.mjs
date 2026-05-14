@@ -1,6 +1,6 @@
-// Quick diagnostic: dump the entire `settings` table from a pi-discord SQLite file.
+// Quick diagnostic: dump the entire `settings` table from a pi-via-discord SQLite file.
 // Usage:
-//   node scripts/dump-settings.mjs                  # default ~/.pi-discord/pi-discord.sqlite
+//   node scripts/dump-settings.mjs                  # default ~/.pi-via-discord/pi-via-discord.sqlite
 //   node scripts/dump-settings.mjs /path/to/db      # explicit path
 import { createRequire } from "node:module";
 import { homedir } from "node:os";
@@ -12,9 +12,9 @@ const Database = require("better-sqlite3");
 const argPath = process.argv[2];
 const dbPath =
   argPath ??
-  process.env.PI_DISCORD_HOME
-    ? path.join(process.env.PI_DISCORD_HOME ?? homedir(), "pi-discord.sqlite")
-    : path.join(homedir(), ".pi-discord", "pi-discord.sqlite");
+  process.env.PI_VIA_DISCORD_HOME
+    ? path.join(process.env.PI_VIA_DISCORD_HOME ?? homedir(), "pi-via-discord.sqlite")
+    : path.join(homedir(), ".pi-via-discord", "pi-via-discord.sqlite");
 
 console.log(`Reading: ${dbPath}\n`);
 

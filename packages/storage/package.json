@@ -1,5 +1,5 @@
 {
-  "name": "@pi-discord/storage",
+  "name": "@pi-via-discord/storage",
   "version": "0.0.0",
   "private": true,
   "type": "module",
@@ -20,16 +20,16 @@
     "typecheck": "tsc --noEmit"
   },
   "dependencies": {
-    "@pi-discord/types": "*",
-    "@pi-discord/platform": "*",
-    "@pi-discord/observability": "*",
+    "@pi-via-discord/types": "*",
+    "@pi-via-discord/platform": "*",
+    "@pi-via-discord/observability": "*",
     "better-sqlite3": "^11.5.0",
     "proper-lockfile": "^4.1.2",
     "ulid": "^2.3.0",
     "zod": "^3.23.0"
   },
   "devDependencies": {
-    "@pi-discord/test-utils": "*",
+    "@pi-via-discord/test-utils": "*",
     "@types/better-sqlite3": "^7.6.12",
     "@types/proper-lockfile": "^4.1.4"
   }

@@ -1,6 +1,6 @@
 // docs/07-job-runtime-spec.md §4.8.
 
-import type { Logger } from "@pi-discord/observability";
+import type { Logger } from "@pi-via-discord/observability";
 import type { WatchdogStats } from "./types.js";
 
 const TICK_INTERVAL_MS = 1_000;

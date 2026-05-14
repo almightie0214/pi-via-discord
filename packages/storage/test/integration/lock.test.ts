@@ -10,7 +10,7 @@ describe("openDatabase — acceptance gate A5: single-writer lock", () => {
   let dbPath: string;
 
   beforeEach(async () => {
-    dir = await mkdtemp(path.join(tmpdir(), "pi-discord-lock-test-"));
+    dir = await mkdtemp(path.join(tmpdir(), "pi-via-discord-lock-test-"));
     dbPath = path.join(dir, "lock.sqlite");
   });
 

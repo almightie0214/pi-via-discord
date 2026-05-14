@@ -63,7 +63,7 @@ Build outputs:
 
 - PlatformAdapter,
 - POSIX process group management,
-- Go-based Windows `pi-discord-win-supervisor.exe`,
+- Go-based Windows `pi-via-discord-win-supervisor.exe`,
 - retry/backoff filesystem helpers,
 - pi binary resolution cache.
 

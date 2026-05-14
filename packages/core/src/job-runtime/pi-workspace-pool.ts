@@ -30,8 +30,8 @@
 // shouldn't arrive — pi only emits during an active prompt — but stray
 // frames are logged + dropped.
 
-import type { Logger } from "@pi-discord/observability";
-import type { PlatformAdapter } from "@pi-discord/platform";
+import type { Logger } from "@pi-via-discord/observability";
+import type { PlatformAdapter } from "@pi-via-discord/platform";
 import { type PiRpcClient, createPiRpcClient } from "./rpc-client.js";
 import type {
   ChildExitInfo,

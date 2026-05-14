@@ -1,6 +1,6 @@
 import * as fsp from "node:fs/promises";
 import * as path from "node:path";
-import { createAdapter } from "@pi-discord/platform";
+import { createAdapter } from "@pi-via-discord/platform";
 import { execa } from "execa";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { createGitService } from "../../src/index.js";

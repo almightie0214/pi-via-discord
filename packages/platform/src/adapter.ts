@@ -52,7 +52,7 @@ interface SupervisorRegistration {
 
 const supervisorBinaryPath = (() => {
   const here = path.dirname(fileURLToPath(import.meta.url));
-  return path.resolve(here, "..", "dist", "win32-x64", "pi-discord-win-supervisor.exe");
+  return path.resolve(here, "..", "dist", "win32-x64", "pi-via-discord-win-supervisor.exe");
 })();
 
 class AdapterImpl implements PlatformAdapter {

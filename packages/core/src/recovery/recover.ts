@@ -1,10 +1,10 @@
 // docs/14-recovery-spec.md §4.1.
 
-import type { Config } from "@pi-discord/config";
-import type { WorktreeService } from "@pi-discord/git";
-import { type Logger, createMetricsRegistry } from "@pi-discord/observability";
-import type { PlatformAdapter } from "@pi-discord/platform";
-import { compilePatterns } from "@pi-discord/redaction";
+import type { Config } from "@pi-via-discord/config";
+import type { WorktreeService } from "@pi-via-discord/git";
+import { type Logger, createMetricsRegistry } from "@pi-via-discord/observability";
+import type { PlatformAdapter } from "@pi-via-discord/platform";
+import { compilePatterns } from "@pi-via-discord/redaction";
 import { RecoveryError } from "./errors.js";
 import {
   cleanupCreatingWorkspacesStage,

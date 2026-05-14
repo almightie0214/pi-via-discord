@@ -14,8 +14,8 @@
 // (the bot may be ownerless, and `/pair` is how that first owner is
 // claimed).
 
-import type { ApprovalService, PairingService } from "@pi-discord/core";
-import type { Logger } from "@pi-discord/observability";
+import type { ApprovalService, PairingService } from "@pi-via-discord/core";
+import type { Logger } from "@pi-via-discord/observability";
 import type {
   ButtonInteraction,
   ChatInputCommandInteraction,

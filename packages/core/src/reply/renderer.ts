@@ -1,8 +1,8 @@
 // docs/09-reply-render-spec.md §4.1 – §4.13.
 
-import type { Config } from "@pi-discord/config";
-import type { Logger, MetricsRegistry } from "@pi-discord/observability";
-import { type CompiledPatternSet, redactString } from "@pi-discord/redaction";
+import type { Config } from "@pi-via-discord/config";
+import type { Logger, MetricsRegistry } from "@pi-via-discord/observability";
+import { type CompiledPatternSet, redactString } from "@pi-via-discord/redaction";
 import { buildAllowedMentions } from "./mentions.js";
 import type { OutboxService, SentInfo } from "./outbox.js";
 import { renderToolTrace } from "./tool-trace.js";

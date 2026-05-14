@@ -1,4 +1,4 @@
-import { BaseError, PermanentError, TransientError } from "@pi-discord/types";
+import { BaseError, PermanentError, TransientError } from "@pi-via-discord/types";
 
 export class GitError extends BaseError {}
 export class GitCommandFailed extends GitError {}

@@ -3,7 +3,7 @@
 // Tier 1 (critical), Tier 2 (high), Tier 3 (medium). The patterns below are
 // spec-defined; changes are §9 design-required.
 
-import type { Logger } from "@pi-discord/observability";
+import type { Logger } from "@pi-via-discord/observability";
 import type { RiskClass } from "./types.js";
 
 export interface RiskRule {

@@ -271,7 +271,7 @@ export interface HookManager {
     /** prompt 모드에서 사용자 confirm을 위한 콜백 (UI 비종속). 미지정 시 prompt → skip. */
     confirmExistingHook?: (info: ExistingHookInfo) => Promise<"wrap" | "skip" | "force">;
     backupDir?: string;
-    hookBin: string;            // pi-discord-hook-bin 절대 경로 (pi-discord binary 자체)
+    hookBin: string;            // pi-via-discord-hook-bin 절대 경로 (pi-via-discord binary 자체)
   }): Promise<ManagedHookInstallResult>;
   
   /**
@@ -336,7 +336,7 @@ export interface CommitAuthorBuilder {
   
   /**
    * Commit trailer를 생성 (config.commitTrailer.enabled 시 호출자가 사용).
-   * 호출자가 commit message에 직접 append (pi-discord 직접 commit 시).
+   * 호출자가 commit message에 직접 append (pi-via-discord 직접 commit 시).
    * pi child가 commit 시는 trailer 강제 어려움 — 옵션 hint로만.
    */
   buildTrailer(opts: { workspaceName: string; jobId: string; requestedBy: string }): string;
@@ -385,17 +385,17 @@ export type ProtectedBranchDecision =
 - HookManager가 marker 정의:
 
 ```typescript
-const HOOK_MARKER_LINE = "# pi-discord-managed-hook v1";
+const HOOK_MARKER_LINE = "# pi-via-discord-managed-hook v1";
 const HOOK_BANNER_TEMPLATE = `#!/usr/bin/env sh
 ${HOOK_MARKER_LINE}
 # Hook: {{hookName}}
 # Generated: {{ts}}
 # Workspace: {{workspaceId}}
-# Do not edit. Remove via \`pi-discord uninstall-hooks\`.
+# Do not edit. Remove via \`pi-via-discord uninstall-hooks\`.
 `;
 ```
 
-- backup directory: `.pi-discord/hook-backup/<timestamp>/<hookName>`.
+- backup directory: `.pi-via-discord/hook-backup/<timestamp>/<hookName>`.
 
 ### 3.1 Baseline / external change 저장 위치
 
@@ -412,7 +412,7 @@ ${HOOK_MARKER_LINE}
 ### 3.2 Worktree root 구조
 
 ```
-~/.pi-discord/worktrees/
+~/.pi-via-discord/worktrees/
 ├─ <projectId-short>/
 │  ├─ <workspaceId-short>/      ← 실제 worktree
 │  └─ ...
@@ -803,7 +803,7 @@ function parsePorcelainV1Z(stdout: string): ChangedFile[] {
 설계서 §16.6:
 
 - 사용자가 `/task reset` 호출 시 기존 worktree를 quarantine 디렉토리로 이동.
-- 위치: `~/.pi-discord/quarantine/<workspaceId>/<timestamp>/`.
+- 위치: `~/.pi-via-discord/quarantine/<workspaceId>/<timestamp>/`.
 - 본 패키지는 quarantine 메서드만 제공:
 
 ```typescript
@@ -821,7 +821,7 @@ async quarantineWorktree(opts: { worktreePath: string; quarantineRoot: string; w
     } else throw err;
   }
   // 사유 기록.
-  await fs.writeFile(path.join(dst, ".pi-discord-quarantine.json"), JSON.stringify({
+  await fs.writeFile(path.join(dst, ".pi-via-discord-quarantine.json"), JSON.stringify({
     reason: opts.reason,
     quarantinedAt: new Date().toISOString(),
     workspaceId: opts.workspaceId,
@@ -1010,7 +1010,7 @@ Recommended: /task reset to rebase, or /task close to abandon.
 #### Hook 식별 (marker)
 
 ```typescript
-const HOOK_MARKER_REGEX = /^#\s*pi-discord-managed-hook v(\d+)/m;
+const HOOK_MARKER_REGEX = /^#\s*pi-via-discord-managed-hook v(\d+)/m;
 
 function isManagedHookContent(content: string): { managed: boolean; version: number; wrapped: boolean } {
   const m = HOOK_MARKER_REGEX.exec(content);
@@ -1018,7 +1018,7 @@ function isManagedHookContent(content: string): { managed: boolean; version: num
   return {
     managed: true,
     version: parseInt(m[1], 10),
-    wrapped: /pi-discord-managed-hook v\d+ \(wrapper\)/.test(content),
+    wrapped: /pi-via-discord-managed-hook v\d+ \(wrapper\)/.test(content),
   };
 }
 ```
@@ -1146,11 +1146,11 @@ private async backupExistingHook(hookPath: string, backupDir?: string): Promise<
 ```typescript
 function renderManagedHook(opts: { hookName: HookName; hookBin: string; workspaceId: string }): string {
   return `#!/usr/bin/env sh
-# pi-discord-managed-hook v1
+# pi-via-discord-managed-hook v1
 # Hook: ${opts.hookName}
 # Workspace: ${opts.workspaceId}
 # Generated: ${new Date().toISOString()}
-# Do not edit. Remove via \`pi-discord uninstall-hooks\`.
+# Do not edit. Remove via \`pi-via-discord uninstall-hooks\`.
 
 exec "${opts.hookBin}" hook ${opts.hookName} --workspace ${opts.workspaceId} "$@"
 `;
@@ -1158,11 +1158,11 @@ exec "${opts.hookBin}" hook ${opts.hookName} --workspace ${opts.workspaceId} "$@
 
 function renderWrapperHook(opts: { hookName: HookName; hookBin: string; workspaceId: string; wrappedPath: string }): string {
   return `#!/usr/bin/env sh
-# pi-discord-managed-hook v1 (wrapper)
+# pi-via-discord-managed-hook v1 (wrapper)
 # Hook: ${opts.hookName}
 # Workspace: ${opts.workspaceId}
 # Wrapping user hook at: ${opts.wrappedPath}
-# Do not edit. Remove via \`pi-discord uninstall-hooks\`.
+# Do not edit. Remove via \`pi-via-discord uninstall-hooks\`.
 
 "${opts.hookBin}" hook ${opts.hookName} --workspace ${opts.workspaceId} "$@" || exit $?
 
@@ -1173,7 +1173,7 @@ fi
 }
 ```
 
-`pi-discord hook <name>` 처리:
+`pi-via-discord hook <name>` 처리:
 
 - DB는 read-only로 연다. parent가 떠 있어도 hook check는 가능해야 한다.
 - pre-push stdin 형식 `<local-ref> <local-sha> <remote-ref> <remote-sha>`를 읽어 target branch를 추출한다.
@@ -1276,8 +1276,8 @@ config:
 git:
   commitAuthor: user            # user | bot | discord_user
   botIdentity:
-    name: "pi-discord"
-    email: "pi-discord@local"
+    name: "pi-via-discord"
+    email: "pi-via-discord@local"
   discordUserMapping:
     "222222222222222222":
       name: "Alice"
@@ -1446,10 +1446,10 @@ async isAncestor(opts): Promise<boolean> {
 
 ## 5. 외부 의존성
 
-- `@pi-discord/storage` — settings 일부 (worktreeRoot 등은 config 경유), AuditContext.
-- `@pi-discord/platform` — resolvePath, normalizeRepoPath, toLongPathIfNeeded, retryIO.
-- `@pi-discord/observability` — Logger.
-- `@pi-discord/config` — Config schema.
+- `@pi-via-discord/storage` — settings 일부 (worktreeRoot 등은 config 경유), AuditContext.
+- `@pi-via-discord/platform` — resolvePath, normalizeRepoPath, toLongPathIfNeeded, retryIO.
+- `@pi-via-discord/observability` — Logger.
+- `@pi-via-discord/config` — Config schema.
 - `execa@^9` — git CLI.
 - `minimatch@^10` — protected branch glob.
 - `node:fs/promises`, `node:path`, `node:crypto` (file hash 필요 시).
@@ -1552,7 +1552,7 @@ git 명령 timeout은 `TransientError` 격상. 호출자가 retry 또는 user에
 
 - WorktreeService 인터페이스 변경: §05 (workspace), §14 (recovery), §07 (job-runtime) wiring.
 - branch naming 변경: §05의 slug 정책 + 사용자 가이드 갱신.
-- HookManager 인터페이스 변경: CLI 명령 (`pi-discord hook`, `uninstall-hooks`) wiring + §08 wiring.
+- HookManager 인터페이스 변경: CLI 명령 (`pi-via-discord hook`, `uninstall-hooks`) wiring + §08 wiring.
 - ProtectedBranchChecker 변경: §08 enforcement boundary 영향.
 - CommitAuthorBuilder 변경: §07 child env injection + config schema.
 - integrity check reason 추가: §05, §14의 분기 처리 갱신.

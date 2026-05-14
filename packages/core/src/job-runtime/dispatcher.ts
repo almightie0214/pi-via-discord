@@ -5,10 +5,10 @@
 // GitService path is provided when §09 reply renderer arrives.
 
 import { setTimeout as sleep } from "node:timers/promises";
-import type { Config } from "@pi-discord/config";
-import type { CommitAuthorBuilder, GitService, WorktreeService } from "@pi-discord/git";
-import type { JobLogger, Logger, MetricsRegistry } from "@pi-discord/observability";
-import type { PlatformAdapter } from "@pi-discord/platform";
+import type { Config } from "@pi-via-discord/config";
+import type { CommitAuthorBuilder, GitService, WorktreeService } from "@pi-via-discord/git";
+import type { JobLogger, Logger, MetricsRegistry } from "@pi-via-discord/observability";
+import type { PlatformAdapter } from "@pi-via-discord/platform";
 import type {
   Database,
   JobEventRepo,
@@ -17,13 +17,13 @@ import type {
   ProjectRepo,
   WorkspaceRepo,
   WorkspaceRow,
-} from "@pi-discord/storage";
+} from "@pi-via-discord/storage";
 import {
   createJobEventRepo,
   createJobRepo,
   createProjectRepo,
   createWorkspaceRepo,
-} from "@pi-discord/storage";
+} from "@pi-via-discord/storage";
 import { ulid } from "ulid";
 import type {
   DebounceBatch,

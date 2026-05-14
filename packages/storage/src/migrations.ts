@@ -65,7 +65,7 @@ export async function runMigrations(opts: RunMigrationsOptions): Promise<Migrati
 
   if (currentVersion > expectMaxKnownVersion) {
     throw new SchemaDowngradeError(
-      `DB version ${currentVersion} is newer than max known ${expectMaxKnownVersion}. Upgrade pi-discord or restore from backup.`,
+      `DB version ${currentVersion} is newer than max known ${expectMaxKnownVersion}. Upgrade pi-via-discord or restore from backup.`,
     );
   }
   if (currentVersion === expectMaxKnownVersion) {

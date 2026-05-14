@@ -50,7 +50,7 @@ async function findGoBinary() {
 }
 
 mkdirSync(outDir, { recursive: true });
-const outFile = path.join(outDir, "pi-discord-win-supervisor.exe");
+const outFile = path.join(outDir, "pi-via-discord-win-supervisor.exe");
 const goBin = await findGoBinary();
 
 process.stdout.write(`go build: ${goBin}\n`);
@@ -64,7 +64,7 @@ const args = [
   "-s -w",
   "-o",
   outFile,
-  "./cmd/pi-discord-win-supervisor",
+  "./cmd/pi-via-discord-win-supervisor",
 ];
 
 const child = spawn(goBin, args, {

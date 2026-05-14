@@ -1,4 +1,4 @@
-import { BaseError } from "@pi-discord/types";
+import { BaseError } from "@pi-via-discord/types";
 import type { RedactionPattern } from "./patterns.js";
 
 export class RedactionError extends BaseError {}

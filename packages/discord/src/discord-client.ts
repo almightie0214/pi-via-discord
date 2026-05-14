@@ -2,8 +2,8 @@
 //
 // Wraps a `discord.js Client` instance into the three ports our packages
 // depend on:
-//   - DiscordEventSource (for @pi-discord/core's MessageDispatcher)
-//   - DiscordRecoveryPort (for @pi-discord/core's recoverAndStart)
+//   - DiscordEventSource (for @pi-via-discord/core's MessageDispatcher)
+//   - DiscordRecoveryPort (for @pi-via-discord/core's recoverAndStart)
 //   - OutboxSenderPort (for the M12 P3 OutboxSender worker)
 //
 // Test strategy: this module accepts a `Client` instance from the caller.
@@ -12,8 +12,8 @@
 // we touch (`channels.fetch`, `users.fetch`, `application.commands.set`,
 // `login`, `destroy`, `on`/`off` for the five gateway events we care about).
 
-import type { DiscordRecoveryPort, PendingDm } from "@pi-discord/core";
-import type { Logger } from "@pi-discord/observability";
+import type { DiscordRecoveryPort, PendingDm } from "@pi-via-discord/core";
+import type { Logger } from "@pi-via-discord/observability";
 import type { User } from "discord.js";
 import {
   ActionRowBuilder,
@@ -52,7 +52,7 @@ interface SendableChannelLike {
 
 // ─────────────────────────────────────────────────────────────────────────
 // OutboxSenderPort — used by M12 P3 worker. Living here so the discord
-// adapter can implement it without a circular dep on @pi-discord/core.
+// adapter can implement it without a circular dep on @pi-via-discord/core.
 // ─────────────────────────────────────────────────────────────────────────
 
 export type SendFailureReason =

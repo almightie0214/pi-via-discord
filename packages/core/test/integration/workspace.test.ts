@@ -2,7 +2,7 @@ import { mkdtemp, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import path from "node:path";
 import { setTimeout as sleep } from "node:timers/promises";
-import type { Config } from "@pi-discord/config";
+import type { Config } from "@pi-via-discord/config";
 import {
   createGitService,
   createHookManager,
@@ -10,9 +10,9 @@ import {
   type GitService,
   type HookManager,
   type WorktreeService,
-} from "@pi-discord/git";
-import { createNoopLogger } from "@pi-discord/observability";
-import { createAdapter, type PlatformAdapter } from "@pi-discord/platform";
+} from "@pi-via-discord/git";
+import { createNoopLogger } from "@pi-via-discord/observability";
+import { createAdapter, type PlatformAdapter } from "@pi-via-discord/platform";
 import {
   type AuditContext,
   type Database,
@@ -20,7 +20,7 @@ import {
   createProjectRepo,
   openDatabase,
   runMigrations,
-} from "@pi-discord/storage";
+} from "@pi-via-discord/storage";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import { createWorkspaceService } from "../../src/workspace/index.js";
 import { makeTestRepo, type TestRepo } from "../../../git/test/helpers/repo.js";
@@ -87,7 +87,7 @@ interface Harness {
 }
 
 async function setupHarness(): Promise<Harness> {
-  const homeDir = await mkdtemp(path.join(tmpdir(), "pi-discord-ws-"));
+  const homeDir = await mkdtemp(path.join(tmpdir(), "pi-via-discord-ws-"));
   const dbPath = path.join(homeDir, "test.sqlite");
   const db = await openDatabase({ path: dbPath });
   await runMigrations({

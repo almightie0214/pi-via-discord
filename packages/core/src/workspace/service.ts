@@ -1,14 +1,14 @@
 import { access } from "node:fs/promises";
-import type { Config } from "@pi-discord/config";
+import type { Config } from "@pi-via-discord/config";
 import type {
   GitService,
   HookManager,
   HookName,
   WorktreeCreateFailReason,
   WorktreeService,
-} from "@pi-discord/git";
-import { makeBranchName, normalizeBranchSlug } from "@pi-discord/git";
-import type { Logger } from "@pi-discord/observability";
+} from "@pi-via-discord/git";
+import { makeBranchName, normalizeBranchSlug } from "@pi-via-discord/git";
+import type { Logger } from "@pi-via-discord/observability";
 import {
   type AuditContext,
   type Database,
@@ -22,7 +22,7 @@ import {
   createOutboxRepo,
   createProjectRepo,
   createWorkspaceRepo,
-} from "@pi-discord/storage";
+} from "@pi-via-discord/storage";
 import { ulid } from "ulid";
 import type {
   AdoptDecision,

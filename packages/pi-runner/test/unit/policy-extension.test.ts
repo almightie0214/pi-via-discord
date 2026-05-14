@@ -36,10 +36,10 @@ describe("pi-runner policy extension", () => {
     expect(src).toMatch(/block:\s*true/);
   });
 
-  it("reads PI_DISCORD_* env vars (parent injects workspace context)", () => {
+  it("reads PI_VIA_DISCORD_* env vars (parent injects workspace context)", () => {
     const src = fs.readFileSync(POLICY_EXTENSION_PATH, "utf8");
-    expect(src).toMatch(/PI_DISCORD_WORKSPACE_ID/);
-    expect(src).toMatch(/PI_DISCORD_JOB_ID/);
-    expect(src).toMatch(/PI_DISCORD_REQUESTED_BY/);
+    expect(src).toMatch(/PI_VIA_DISCORD_WORKSPACE_ID/);
+    expect(src).toMatch(/PI_VIA_DISCORD_JOB_ID/);
+    expect(src).toMatch(/PI_VIA_DISCORD_REQUESTED_BY/);
   });
 });

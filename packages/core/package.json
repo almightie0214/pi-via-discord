@@ -1,5 +1,5 @@
 {
-  "name": "@pi-discord/core",
+  "name": "@pi-via-discord/core",
   "version": "0.0.0",
   "private": true,
   "type": "module",
@@ -20,15 +20,15 @@
     "typecheck": "tsc --noEmit"
   },
   "dependencies": {
-    "@pi-discord/types": "*",
-    "@pi-discord/storage": "*",
-    "@pi-discord/approval": "*",
-    "@pi-discord/pi-runner": "*",
-    "@pi-discord/git": "*",
-    "@pi-discord/platform": "*",
-    "@pi-discord/redaction": "*",
-    "@pi-discord/config": "*",
-    "@pi-discord/observability": "*",
+    "@pi-via-discord/types": "*",
+    "@pi-via-discord/storage": "*",
+    "@pi-via-discord/approval": "*",
+    "@pi-via-discord/pi-runner": "*",
+    "@pi-via-discord/git": "*",
+    "@pi-via-discord/platform": "*",
+    "@pi-via-discord/redaction": "*",
+    "@pi-via-discord/config": "*",
+    "@pi-via-discord/observability": "*",
     "ulid": "^2.3.0"
   }
 }

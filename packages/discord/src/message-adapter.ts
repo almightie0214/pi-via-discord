@@ -3,7 +3,7 @@ import type {
   IncomingMessage,
   MessageChannelType,
   MessageSource,
-} from "@pi-discord/core";
+} from "@pi-via-discord/core";
 import type { RawDiscordAttachment, RawDiscordMessage } from "./types.js";
 
 const DISCORD_CHANNEL_TYPE: Record<number, MessageChannelType> = {

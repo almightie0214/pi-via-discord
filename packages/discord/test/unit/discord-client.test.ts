@@ -3,7 +3,7 @@
 // We pass a fake Client whose surface matches the slice of discord.js we
 // touch. No network calls; no real gateway connection.
 
-import { createNoopLogger } from "@pi-discord/observability";
+import { createNoopLogger } from "@pi-via-discord/observability";
 import type { Client } from "discord.js";
 import { Events } from "discord.js";
 import { describe, expect, it, vi } from "vitest";

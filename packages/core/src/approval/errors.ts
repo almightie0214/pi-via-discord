@@ -1,4 +1,4 @@
-import { BaseError, PermanentError } from "@pi-discord/types";
+import { BaseError, PermanentError } from "@pi-via-discord/types";
 
 export class ApprovalError extends BaseError {}
 export class ApprovalExpired extends ApprovalError {}

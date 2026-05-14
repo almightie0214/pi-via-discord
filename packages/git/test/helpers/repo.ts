@@ -13,7 +13,7 @@ export async function makeTestRepo(
     initialBranch?: string;
   } = {},
 ): Promise<TestRepo> {
-  const dir = await fsp.mkdtemp(path.join(tmpdir(), "pi-discord-git-"));
+  const dir = await fsp.mkdtemp(path.join(tmpdir(), "pi-via-discord-git-"));
   const branch = opts.initialBranch ?? "main";
   await execa("git", ["init", "--quiet", "--initial-branch", branch], {
     cwd: dir,
@@ -36,7 +36,7 @@ export async function makeBareRemote(sourceRepo: string): Promise<{
   remotePath: string;
   cleanup: () => Promise<void>;
 }> {
-  const dir = await fsp.mkdtemp(path.join(tmpdir(), "pi-discord-remote-"));
+  const dir = await fsp.mkdtemp(path.join(tmpdir(), "pi-via-discord-remote-"));
   await execa("git", ["clone", "--bare", sourceRepo, dir]);
   await execa("git", ["remote", "add", "origin", dir], { cwd: sourceRepo });
   await execa("git", ["fetch", "origin"], { cwd: sourceRepo });

@@ -2,8 +2,8 @@ import { mkdtemp, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import path from "node:path";
 import { setTimeout as sleep } from "node:timers/promises";
-import { createMetricsRegistry, createNoopLogger } from "@pi-discord/observability";
-import type { ResolvedPiBinary } from "@pi-discord/platform";
+import { createMetricsRegistry, createNoopLogger } from "@pi-via-discord/observability";
+import type { ResolvedPiBinary } from "@pi-via-discord/platform";
 import {
   type AuditContext,
   type Database,
@@ -14,7 +14,7 @@ import {
   createWorkspaceRepo,
   openDatabase,
   runMigrations,
-} from "@pi-discord/storage";
+} from "@pi-via-discord/storage";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import { computeActionFingerprint, createFingerprintVerifier } from "../../src/approval/index.js";
 import { probeExtensionIsolation, recordProbeResult } from "../../src/job-runtime/index.js";
@@ -30,7 +30,7 @@ interface Harness {
 }
 
 async function setupHarness(): Promise<Harness> {
-  const dir = await mkdtemp(path.join(tmpdir(), "pi-discord-dv-"));
+  const dir = await mkdtemp(path.join(tmpdir(), "pi-via-discord-dv-"));
   const dbPath = path.join(dir, "test.sqlite");
   const db = await openDatabase({ path: dbPath });
   await runMigrations({

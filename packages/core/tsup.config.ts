@@ -10,5 +10,5 @@ export default defineConfig({
   target: "node20",
   platform: "node",
   tsconfig: "./tsconfig.build.json",
-  external: [/^@pi-discord\//, /^node:/],
+  external: [/^@pi-via-discord\//, /^node:/],
 });

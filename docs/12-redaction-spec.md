@@ -666,7 +666,7 @@ throw 시: `CriticalRedactionBlocked` → 호출자가 fallback 텍스트로 대
 ## 5. 외부 의존성
 
 - 없음. node built-in (`node:stream`)만 사용.
-- 빌드 시 zod (사용자 패턴 입력 validation)와 `@pi-discord/types`만.
+- 빌드 시 zod (사용자 패턴 입력 validation)와 `@pi-via-discord/types`만.
 
 ## 6. 에러 처리
 

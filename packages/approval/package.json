@@ -1,5 +1,5 @@
 {
-  "name": "@pi-discord/approval",
+  "name": "@pi-via-discord/approval",
   "version": "0.0.0",
   "private": true,
   "type": "module",
@@ -20,8 +20,8 @@
     "typecheck": "tsc --noEmit"
   },
   "dependencies": {
-    "@pi-discord/types": "*",
-    "@pi-discord/storage": "*",
-    "@pi-discord/observability": "*"
+    "@pi-via-discord/types": "*",
+    "@pi-via-discord/storage": "*",
+    "@pi-via-discord/observability": "*"
   }
 }

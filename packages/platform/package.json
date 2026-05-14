@@ -1,5 +1,5 @@
 {
-  "name": "@pi-discord/platform",
+  "name": "@pi-via-discord/platform",
   "version": "0.0.0",
   "private": true,
   "type": "module",
@@ -20,7 +20,7 @@
     "typecheck": "tsc --noEmit"
   },
   "dependencies": {
-    "@pi-discord/types": "*",
+    "@pi-via-discord/types": "*",
     "execa": "^9.5.0"
   }
 }

@@ -2,12 +2,12 @@ import { mkdtemp, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import path from "node:path";
 import { setTimeout as sleep } from "node:timers/promises";
-import type { Config } from "@pi-discord/config";
+import type { Config } from "@pi-via-discord/config";
 import {
   createMetricsRegistry,
   createNoopLogger,
-} from "@pi-discord/observability";
-import { compilePatterns } from "@pi-discord/redaction";
+} from "@pi-via-discord/observability";
+import { compilePatterns } from "@pi-via-discord/redaction";
 import {
   type AuditContext,
   type Database,
@@ -19,7 +19,7 @@ import {
   openDatabase,
   pad19,
   runMigrations,
-} from "@pi-discord/storage";
+} from "@pi-via-discord/storage";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import {
   builtinNLPatterns,
@@ -157,7 +157,7 @@ async function setupHarness(opts: {
     | "ignored";
   insertWorkspace?: boolean;
 } = {}): Promise<Harness> {
-  const homeDir = await mkdtemp(path.join(tmpdir(), "pi-discord-mp-"));
+  const homeDir = await mkdtemp(path.join(tmpdir(), "pi-via-discord-mp-"));
   const dbPath = path.join(homeDir, "test.sqlite");
   const db = await openDatabase({ path: dbPath });
   await runMigrations({

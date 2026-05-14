@@ -7,7 +7,7 @@ import { ConfigError } from "./errors.js";
 import { type Config, ConfigSchema } from "./schema.js";
 
 export function defaultHome(): string {
-  return join(homedir(), ".pi-discord");
+  return join(homedir(), ".pi-via-discord");
 }
 
 export interface LoadOptions {
@@ -15,7 +15,7 @@ export interface LoadOptions {
   /**
    * Override the `.env` lookup list. Default lookup order (first match wins):
    *   1. `${cwd}/.env`
-   *   2. `${PI_DISCORD_HOME or default home}/.env`
+   *   2. `${PI_VIA_DISCORD_HOME or default home}/.env`
    * The file's keys are merged into the env view, but process.env values
    * always WIN — env-provided values cannot be silently overridden by a
    * .env file you forgot to delete.
@@ -60,7 +60,7 @@ function readDotEnvSafe(path: string): Record<string, string> | null {
 export function loadConfigFromEnv(options: LoadOptions = {}): Config {
   const processEnv = options.env ?? process.env;
   // 1) Build the merged env view: process.env wins over .env files.
-  const home = processEnv.PI_DISCORD_HOME ?? defaultHome();
+  const home = processEnv.PI_VIA_DISCORD_HOME ?? defaultHome();
   const lookup =
     options.envFiles ?? [join(process.cwd(), ".env"), join(home, ".env")];
   const merged: NodeJS.ProcessEnv = {};
@@ -85,16 +85,16 @@ export function loadConfigFromEnv(options: LoadOptions = {}): Config {
       .map((s) => s.trim())
       .filter((s) => s.length > 0);
   }
-  const providerEnvAllow = csvList("PI_DISCORD_PROVIDER_ENV_ALLOW");
-  const childEnvExtraAllow = csvList("PI_DISCORD_CHILD_ENV_EXTRA_ALLOW");
-  const userExtensions = csvList("PI_DISCORD_USER_EXTENSIONS");
-  const userSkills = csvList("PI_DISCORD_USER_SKILLS");
+  const providerEnvAllow = csvList("PI_VIA_DISCORD_PROVIDER_ENV_ALLOW");
+  const childEnvExtraAllow = csvList("PI_VIA_DISCORD_CHILD_ENV_EXTRA_ALLOW");
+  const userExtensions = csvList("PI_VIA_DISCORD_USER_EXTENSIONS");
+  const userSkills = csvList("PI_VIA_DISCORD_USER_SKILLS");
 
   const raw = {
     discord: {
       token: env.DISCORD_TOKEN,
       applicationId: env.DISCORD_APPLICATION_ID,
-      ownerUserId: env.PI_DISCORD_OWNER_USER_ID,
+      ownerUserId: env.PI_VIA_DISCORD_OWNER_USER_ID,
     },
     pi: {
       command: env.PI_COMMAND,
@@ -103,12 +103,12 @@ export function loadConfigFromEnv(options: LoadOptions = {}): Config {
       ...(userSkills !== undefined ? { userSkills } : {}),
     },
     paths: {
-      home: env.PI_DISCORD_HOME ?? defaultHome(),
+      home: env.PI_VIA_DISCORD_HOME ?? defaultHome(),
     },
     pairing: {
       // Stage 4 verify_pairing auto-pairs against this; loader feeds the
       // same env var as discord.ownerUserId for legacy callers.
-      ownerUserId: env.PI_DISCORD_OWNER_USER_ID,
+      ownerUserId: env.PI_VIA_DISCORD_OWNER_USER_ID,
     },
     runtime: {
       ...(childEnvExtraAllow !== undefined ? { childEnvExtraAllow } : {}),
@@ -125,7 +125,7 @@ export function loadConfigFromEnv(options: LoadOptions = {}): Config {
   // against process.cwd() and end up at different files. See M12 P-post.
   const cfg = result.data;
   if (cfg.storage.dbPath === undefined) {
-    cfg.storage.dbPath = join(cfg.paths.home, "pi-discord.sqlite");
+    cfg.storage.dbPath = join(cfg.paths.home, "pi-via-discord.sqlite");
   }
   return cfg;
 }
@@ -135,10 +135,10 @@ const ENV_HINT: Readonly<Record<string, string>> = {
   "discord.applicationId":
     "set DISCORD_APPLICATION_ID to the bot application snowflake (17-20 digits)",
   "discord.ownerUserId":
-    "optional: set PI_DISCORD_OWNER_USER_ID to a Discord user snowflake to skip /pair-owner",
+    "optional: set PI_VIA_DISCORD_OWNER_USER_ID to a Discord user snowflake to skip /pair-owner",
   "pi.command": "optional: set PI_COMMAND to an absolute path to the pi binary if not on PATH",
   "paths.home":
-    "optional: set PI_DISCORD_HOME to the runtime data directory (default ~/.pi-discord)",
+    "optional: set PI_VIA_DISCORD_HOME to the runtime data directory (default ~/.pi-via-discord)",
 };
 
 function formatZodError(error: z.ZodError): string {

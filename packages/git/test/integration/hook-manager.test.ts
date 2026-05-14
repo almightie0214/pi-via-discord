@@ -1,8 +1,8 @@
 import * as fsp from "node:fs/promises";
 import { tmpdir } from "node:os";
 import * as path from "node:path";
-import { createNoopLogger } from "@pi-discord/observability";
-import { createAdapter } from "@pi-discord/platform";
+import { createNoopLogger } from "@pi-via-discord/observability";
+import { createAdapter } from "@pi-via-discord/platform";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import {
   type HookManager,
@@ -25,7 +25,7 @@ describe("HookManager — real git CLI", () => {
 
   beforeEach(async () => {
     repo = await makeTestRepo({ initialBranch: "main" });
-    worktreeRoot = await fsp.mkdtemp(path.join(tmpdir(), "pi-discord-wt-"));
+    worktreeRoot = await fsp.mkdtemp(path.join(tmpdir(), "pi-via-discord-wt-"));
     worktree = createWorktreeService({ platform, git, logger });
     hook = createHookManager({ git, logger });
 
@@ -59,7 +59,7 @@ describe("HookManager — real git CLI", () => {
     expect(r.installed).toHaveLength(1);
     expect(r.installed[0]?.mode).toBe("managed");
     const content = await fsp.readFile(r.installed[0]?.path, "utf8");
-    expect(content).toContain("pi-discord-managed-hook v1");
+    expect(content).toContain("pi-via-discord-managed-hook v1");
     expect(content).toContain("pre-push");
   });
 
@@ -92,7 +92,7 @@ describe("HookManager — real git CLI", () => {
     expect(r.installed).toHaveLength(1);
     expect(r.installed[0]?.mode).toBe("wrapper");
     const content = await fsp.readFile(r.installed[0]?.path, "utf8");
-    expect(content).toContain("pi-discord-managed-hook v1 (wrapper)");
+    expect(content).toContain("pi-via-discord-managed-hook v1 (wrapper)");
   });
 
   it("install in prompt mode without callback skips existing user hook", async () => {

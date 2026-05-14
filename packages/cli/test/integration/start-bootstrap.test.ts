@@ -12,7 +12,7 @@
 import { mkdtemp, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import path from "node:path";
-import type { Config } from "@pi-discord/config";
+import type { Config } from "@pi-via-discord/config";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import { bootstrap } from "../../src/bootstrap.js";
 
@@ -115,7 +115,7 @@ describe("M12 P1 bootstrap", () => {
   let home: string;
 
   beforeEach(async () => {
-    home = await mkdtemp(path.join(tmpdir(), "pi-discord-boot-"));
+    home = await mkdtemp(path.join(tmpdir(), "pi-via-discord-boot-"));
   });
 
   afterEach(async () => {
@@ -154,7 +154,7 @@ describe("M12 P1 bootstrap", () => {
   it("DV-002 closure: jobDispatcher receives a real ApprovalService", async () => {
     // We verify this structurally: bootstrap composes the dispatcher with the
     // real `approval` instance from `createApprovalService`. The NoopApproval
-    // service lives inside @pi-discord/core and is the *default* when no
+    // service lives inside @pi-via-discord/core and is the *default* when no
     // approval is passed. The bootstrap test above already exercises the
     // happy path (no throws). Here we assert that `boot.services.approval`
     // exposes the full ApprovalService surface (handleExtensionUiRequest,

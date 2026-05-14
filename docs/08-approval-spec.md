@@ -11,7 +11,7 @@
 - Approval request 생성 → Discord button UI 발신 → response 처리.
 - Nonce-based button idempotency (같은 button 두 번 클릭, replay 방지).
 - Pi의 `extension_ui_request`를 받아 approval gate로 변환 후 응답을 child에 돌려줌.
-- Policy extension (`pi-discord-policy.ts`) 코드 제공 (child에 inject).
+- Policy extension (`pi-via-discord-policy.ts`) 코드 제공 (child에 inject).
 - Enforcement boundary 통합:
   - Path 1: pi tool hook (policy extension via `extension_ui_request`)
   - Path 2: bash command-content inspection (Path 1 policy extension 내부 처리)
@@ -87,7 +87,7 @@ export interface ApprovalService {
    *      - Dialog (response 필수): confirm, select, input, editor
    *      - Fire-and-forget (response 무시): notify, setStatus, setWidget, setTitle, set_editor_text
    *   2) dialog 메서드 중 confirm/select/input은 approval gate를 거침.
-   *      editor는 pi-discord에서 지원하지 않음 — 빈 응답 + error 메시지 반환.
+   *      editor는 pi-via-discord에서 지원하지 않음 — 빈 응답 + error 메시지 반환.
    *   3) fire-and-forget 메서드는 reply renderer로 forward; reply 실패해도 ACK frame은 보냄.
    *   4) approval gate 결과를 RpcExtensionUiResponse로 반환.
    *   5) 알 수 없는 method — warning 로그 + error 응답.
@@ -839,7 +839,7 @@ async handleExtensionUiRequest(opts): Promise<RpcExtensionUiResponse> {
       return { type: "extension_ui_response", id: req.id };
     case "editor":
       // editor 호출은 우리가 지원 안 함. 빈 응답.
-      return { type: "extension_ui_response", id: req.id, value: "", error: { message: "editor not supported in pi-discord" } };
+      return { type: "extension_ui_response", id: req.id, value: "", error: { message: "editor not supported in pi-via-discord" } };
     default:
       this.logger.warn({ method: req.method, reqId: req.id }, "unknown ui method");
       return { type: "extension_ui_response", id: req.id, error: { message: `unknown method: ${req.method}` } };
@@ -1114,10 +1114,10 @@ import type { ExtensionAPI } from "@earendil-works/pi-coding-agent";
 
 export default async function piDiscordPolicy(pi: ExtensionAPI) {
   // 1) Config 읽기 (env 또는 별도 file).
-  const protectedBranchesJson = process.env.PI_DISCORD_PROTECTED_BRANCHES ?? "[]";
+  const protectedBranchesJson = process.env.PI_VIA_DISCORD_PROTECTED_BRANCHES ?? "[]";
   const protectedBranches: string[] = JSON.parse(protectedBranchesJson);
-  const workspaceId = process.env.PI_DISCORD_WORKSPACE_ID ?? "";
-  const jobId = process.env.PI_DISCORD_JOB_ID ?? "";
+  const workspaceId = process.env.PI_VIA_DISCORD_WORKSPACE_ID ?? "";
+  const jobId = process.env.PI_VIA_DISCORD_JOB_ID ?? "";
   
   // 2) Risk rule (BUILTIN — 단순화, 정교한 분류는 parent가).
   // 본 extension은 *명백한 위험*만 가로채고 나머지는 parent에 위임.
@@ -1134,7 +1134,7 @@ export default async function piDiscordPolicy(pi: ExtensionAPI) {
     const message = formatRiskMessage(toolName, input, riskInfo);
     
     // ctx.ui.confirm은 RPC mode에서 자동으로 extension_ui_request stdout emit.
-    // pi-discord parent의 §08 handleExtensionUiRequest가 받음.
+    // pi-via-discord parent의 §08 handleExtensionUiRequest가 받음.
     // 핵심: meta 객체를 통해 parent가 어떤 tool/risk인지 알 수 있게.
     const approved = await (ctx.ui as any).confirm({
       title,
@@ -1151,7 +1151,7 @@ export default async function piDiscordPolicy(pi: ExtensionAPI) {
     });
     
     if (!approved) {
-      return { block: true, reason: `Blocked by pi-discord policy: ${riskInfo.reason}` };
+      return { block: true, reason: `Blocked by pi-via-discord policy: ${riskInfo.reason}` };
     }
     
     return undefined;
@@ -1377,9 +1377,9 @@ async function handleGitPush(interaction) {
 
 ## 5. 외부 의존성
 
-- `@pi-discord/storage` — ApprovalRepo, ApprovalGrantRepo, OutboxRepo, AuditContext.
-- `@pi-discord/git` — ProtectedBranchChecker.
-- `@pi-discord/observability` — Logger, MetricsRegistry.
+- `@pi-via-discord/storage` — ApprovalRepo, ApprovalGrantRepo, OutboxRepo, AuditContext.
+- `@pi-via-discord/git` — ProtectedBranchChecker.
+- `@pi-via-discord/observability` — Logger, MetricsRegistry.
 - 내부: PairingService (§03), JobDispatcher (§07), OutboxService.
 - npm: `node:crypto` (sha256, randomBytes), `ulid`.
 

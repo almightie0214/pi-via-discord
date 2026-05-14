@@ -675,7 +675,7 @@ export async function createPiRpcClient(opts): Promise<PiRpcClient> {
   
 
 
-**Extension isolation policy** (DCR-004): parent는 모든 pi auto-discovery channel을 차단하면서 pi-discord policy extension만 로드해야 한다. pi가 auto-discovery하는 channel은:
+**Extension isolation policy** (DCR-004): parent는 모든 pi auto-discovery channel을 차단하면서 pi-via-discord policy extension만 로드해야 한다. pi가 auto-discovery하는 channel은:
 
 - `~/.pi/agent/extensions/*.ts` (HOME global)
 - `<cwd>/.pi/extensions/*.ts` (project-local)
@@ -714,7 +714,7 @@ export type ExtensionIsolationStrategy =
       env: opts.spawnOptions.env,
       stdio: { stdin: "pipe", stdout: "pipe", stderr: "pipe" },
       detach: true,                  // POSIX setsid
-      jobName: `pi-discord-${opts.jobId}`,
+      jobName: `pi-via-discord-${opts.jobId}`,
     });
   } catch (err) {
     throw new PiChildSpawnFailed(`spawn failed: ${err}`);
@@ -1472,7 +1472,7 @@ export function createChildEnvBuilder(opts: {
 }): ChildEnvBuilder {
   const BLOCK_PATTERNS = [
     /^DISCORD_/i,
-    /^PI_DISCORD_/i,
+    /^PI_VIA_DISCORD_/i,
     /_API_KEY$/i,
     /^OPENAI_/i,
     /^ANTHROPIC_/i,
@@ -1525,7 +1525,7 @@ export function createChildEnvBuilder(opts: {
         }
       }
       
-      // 4) inject: GIT_AUTHOR_*, GIT_COMMITTER_*, 그리고 안내용 PI_DISCORD_*.
+      // 4) inject: GIT_AUTHOR_*, GIT_COMMITTER_*, 그리고 안내용 PI_VIA_DISCORD_*.
       const inject: Record<string, string> = {};
       
       const authorEnv = opts.commitAuthor.build({ requestedBy, workspaceId });
@@ -1534,17 +1534,17 @@ export function createChildEnvBuilder(opts: {
       // commit trailer는 child env로 inject하지 않는다.
       // commit attribution은 GIT_AUTHOR_* / GIT_COMMITTER_*와 §11 managed hook 정책으로만 처리한다.
       
-      // PI_DISCORD_* identity (child가 자기 컨텍스트 알게).
-      inject["PI_DISCORD_WORKSPACE_ID"] = workspaceId;
-      inject["PI_DISCORD_JOB_ID"] = jobId;
-      inject["PI_DISCORD_WORKTREE"] = worktreePath;
-      inject["PI_DISCORD_PROJECT_REPO"] = projectRepoPath;
-      inject["PI_DISCORD_REQUESTED_BY"] = requestedBy;
+      // PI_VIA_DISCORD_* identity (child가 자기 컨텍스트 알게).
+      inject["PI_VIA_DISCORD_WORKSPACE_ID"] = workspaceId;
+      inject["PI_VIA_DISCORD_JOB_ID"] = jobId;
+      inject["PI_VIA_DISCORD_WORKTREE"] = worktreePath;
+      inject["PI_VIA_DISCORD_PROJECT_REPO"] = projectRepoPath;
+      inject["PI_VIA_DISCORD_REQUESTED_BY"] = requestedBy;
       
       // protected branches (policy extension이 읽음).
-      inject["PI_DISCORD_PROTECTED_BRANCHES"] = JSON.stringify(opts.config.git.protectedBranches);
+      inject["PI_VIA_DISCORD_PROTECTED_BRANCHES"] = JSON.stringify(opts.config.git.protectedBranches);
 
-      // DCR-004: HOME override — pi-discord-managed empty home dir로 강제 override.
+      // DCR-004: HOME override — pi-via-discord-managed empty home dir로 강제 override.
       // 이유: pi가 ~/.pi/agent/extensions/ 를 auto-discover하므로, 사용자의 실제
       // HOME이 새어들면 --no-extensions로 차단했더라도 우회 가능성이 남는다.
       // piChildHome은 parent process lifetime 동안 한 번만 생성되는 빈 디렉터리
@@ -1579,15 +1579,15 @@ export function createChildEnvBuilder(opts: {
 
 - `DISCORD_TOKEN`은 절대 child에 전달되지 않는다.
 - `*_API_KEY`도 명시적으로 `providerEnvAllow`에 박지 않은 한 차단.
-- `PI_DISCORD_*` env는 우리가 명시 inject만 — process.env에 의도와 다른 PI_DISCORD_*가 있어도 차단.
+- `PI_VIA_DISCORD_*` env는 우리가 명시 inject만 — process.env에 의도와 다른 PI_VIA_DISCORD_*가 있어도 차단.
 
 ## 5. 외부 의존성
 
-- `@pi-discord/storage` — JobRepo, JobEventRepo, WorkspaceRepo, ProjectRepo.
-- `@pi-discord/platform` — PlatformAdapter (spawn, killProcessTree, resolvePiBinary, buildChildEnv).
-- `@pi-discord/git` — GitService, WorktreeService, CommitAuthorBuilder.
-- `@pi-discord/observability` — Logger, JobLogger, MetricsRegistry.
-- `@pi-discord/config` — Config.
+- `@pi-via-discord/storage` — JobRepo, JobEventRepo, WorkspaceRepo, ProjectRepo.
+- `@pi-via-discord/platform` — PlatformAdapter (spawn, killProcessTree, resolvePiBinary, buildChildEnv).
+- `@pi-via-discord/git` — GitService, WorktreeService, CommitAuthorBuilder.
+- `@pi-via-discord/observability` — Logger, JobLogger, MetricsRegistry.
+- `@pi-via-discord/config` — Config.
 - 내부: `WorkspaceService` (status query), `ApprovalService` (§08), `ReplyRenderer` (§09).
 - npm: `execa@^9`, `ulid`, `node:events`, `node:stream`.
 

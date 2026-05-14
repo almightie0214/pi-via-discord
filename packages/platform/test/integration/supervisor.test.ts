@@ -14,13 +14,13 @@ const supervisorBinary = path.resolve(
   "..",
   "dist",
   "win32-x64",
-  "pi-discord-win-supervisor.exe",
+  "pi-via-discord-win-supervisor.exe",
 );
 
 const isWindows = process.platform === "win32";
 
 describe("supervisor binary release artifact", () => {
-  it("dist/win32-x64/pi-discord-win-supervisor.exe is present and non-empty", async () => {
+  it("dist/win32-x64/pi-via-discord-win-supervisor.exe is present and non-empty", async () => {
     const stats = await stat(supervisorBinary);
     expect(stats.isFile()).toBe(true);
     expect(stats.size).toBeGreaterThan(100_000);
