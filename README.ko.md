@@ -483,6 +483,46 @@ pi-via-discord --version | --help
 - **감사 로그** — 모든 상태 전이는 source/actor 태그와 함께 SQLite에 기록.
   아무 SQLite 리더로든 검사 가능.
 
+## 24시간 서비스로 운영 (PM2)
+
+repo 에 [`ecosystem.config.cjs`](./ecosystem.config.cjs) 가 포함돼 있어.
+single-process, 자동 재시작, 1 GiB 메모리 상한, 로그는
+`~/.pi-via-discord/logs/pm2/` 아래. `cwd` 가 설정 파일 위치로 잡혀서
+`.env` 자동 로드.
+
+```bash
+npm install -g pm2
+pm2 start ecosystem.config.cjs
+pm2 save                          # boot resurrection 을 위해 영속화
+pm2 logs pi-via-discord            # 라이브 tail
+pm2 status                         # 상태 + 메모리
+```
+
+**Windows 부팅 자동시작** — PM2 자체는 service 등록 안 됨.
+[`pm2-installer`](https://github.com/jessety/pm2-installer) 와 같이:
+
+```powershell
+npm install -g pm2-installer
+# 관리자 PowerShell 에서:
+pm2-installer install
+# prompt에서 "사용자 계정으로 실행" 선택 — PM2가 운영자의 npm-global /
+# ~/.pi/agent 를 공유해야 `pi update` 가 동작
+```
+
+**Linux / macOS 부팅 자동시작**:
+
+```bash
+pm2 startup       # sudo 명령 출력 → 그걸 실행
+pm2 save
+```
+
+셋업 후 코드 업데이트는 디스코드에서:
+
+```
+/admin self-update     # 봇이 pull, rebuild, exit 0 → PM2가 다시 띄움
+/admin pi-update       # `pi update` + idle child 회수 + 활성은 큐
+```
+
 ## 더 읽을거리
 
 - [TROUBLESHOOTING.md](./TROUBLESHOOTING.md) — 흔한 부팅/런타임 이슈.

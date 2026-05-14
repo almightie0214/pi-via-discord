@@ -504,6 +504,46 @@ start), `worktrees/<wsId>/` of closed workspaces, `quarantine/`. Don't delete
 - **Audit log** — every state transition writes to SQLite with a
   source/actor tag. Inspect with any SQLite reader.
 
+## Run as a 24h service (PM2)
+
+The repo ships [`ecosystem.config.cjs`](./ecosystem.config.cjs) with the
+bot pre-configured for PM2 — single-process, auto-restart, 1 GiB memory
+ceiling, logs under `~/.pi-via-discord/logs/pm2/`. `cwd` resolves to the
+config file's directory so `.env` is picked up automatically.
+
+```bash
+npm install -g pm2
+pm2 start ecosystem.config.cjs
+pm2 save                          # persist for boot resurrection
+pm2 logs pi-via-discord            # live tail
+pm2 status                         # health + memory
+```
+
+**Windows boot autostart** — PM2 itself does not register as a service.
+Pair with [`pm2-installer`](https://github.com/jessety/pm2-installer):
+
+```powershell
+npm install -g pm2-installer
+# admin PowerShell:
+pm2-installer install
+# when prompted, choose "run as user account" — PM2 must share the
+# operator's npm-global / ~/.pi/agent for `pi update` to work
+```
+
+**Linux / macOS boot autostart**:
+
+```bash
+pm2 startup       # prints a sudo command; run it
+pm2 save
+```
+
+After setup, code updates flow through Discord:
+
+```
+/admin self-update     # bot pulls, rebuilds, exits 0 → PM2 brings it back
+/admin pi-update       # `pi update` + recycle idle children + queue active ones
+```
+
 ## Where to read next
 
 - [TROUBLESHOOTING.md](./TROUBLESHOOTING.md) — common boot/runtime issues.
