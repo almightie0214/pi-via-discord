@@ -94,10 +94,23 @@ export interface WorkspacePiPool {
   acquire(ctx: WorkspaceSpawnContext): Promise<PiRpcClient>;
   /** Get the existing process snapshot (no spawn). */
   get(workspaceId: string): WorkspaceProcessSnapshot | undefined;
+  /** Snapshot of every live workspace pi in the pool. */
+  listAll(): readonly WorkspaceProcessSnapshot[];
   /** Register the active job's handlers. Clears idle timer. */
   setActiveJob(workspaceId: string, handlers: ActiveJobHandlers): void;
   /** Done with the current job. Pi stays alive; idle timer arms. */
   clearActiveJob(workspaceId: string): void;
+  /**
+   * Mark a workspace's pi to be evicted as soon as its current job
+   * finishes. Used by `/admin pi-update` so active conversations are
+   * not interrupted but still pick up the new pi version on their
+   * next message. Idempotent. No-op if the workspace is not in the
+   * pool. If the workspace has NO active job, the flag still arms;
+   * the pi child is evicted at next `clearActiveJob` (which won't be
+   * called) — so callers should branch on `hasActiveJob` and call
+   * `evict()` directly for idle workspaces.
+   */
+  markRecycleAfterCurrent(workspaceId: string): void;
   /** Stop a specific workspace's pi (graceful → force). */
   evict(workspaceId: string, reason: string): Promise<void>;
   /** Stop all processes (graceful → force in parallel). */
@@ -112,6 +125,8 @@ interface InternalProcess {
   idleTimer: NodeJS.Timeout | null;
   idleSince: number | null;
   exited: boolean;
+  /** See `markRecycleAfterCurrent`. Consumed by `clearActiveJob`. */
+  recycleAfterCurrent: boolean;
 }
 
 export function createWorkspacePiPool(opts: WorkspacePiPoolOptions): WorkspacePiPool {
@@ -151,6 +166,69 @@ export function createWorkspacePiPool(opts: WorkspacePiPoolOptions): WorkspacePi
     }, idleKillMs);
     // Don't keep the bot process alive purely for an idle timer.
     proc.idleTimer.unref?.();
+  }
+
+  function snapshotOf(proc: InternalProcess): WorkspaceProcessSnapshot {
+    return {
+      workspaceId: proc.workspaceId,
+      client: proc.client,
+      sessionId: proc.sessionId,
+      hasActiveJob: proc.activeJob !== null,
+      idleSince: proc.idleSince,
+    };
+  }
+
+  /**
+   * Graceful → force shutdown of a single pi child. Extracted from the
+   * `evict()` interface method so `clearActiveJob` can also call it
+   * when the `recycleAfterCurrent` flag is set without going through
+   * the workspaceId → lookup hop again.
+   */
+  async function evictInternal(proc: InternalProcess, reason: string): Promise<void> {
+    logger.info({ workspaceId: proc.workspaceId, reason }, "pool: evicting workspace pi");
+    clearIdleTimer(proc);
+    try {
+      proc.client.closeStdin();
+    } catch (err) {
+      logger.warn(
+        { err: err instanceof Error ? err.message : String(err), workspaceId: proc.workspaceId },
+        "evict closeStdin failed",
+      );
+    }
+    const deadline = Date.now() + EVICT_GRACE_MS;
+    while (Date.now() < deadline) {
+      if (proc.exited) return;
+      await sleep(100);
+    }
+    try {
+      await platform.killProcessTree(proc.client.processHandle, "force");
+    } catch (err) {
+      logger.error(
+        { err: err instanceof Error ? err.message : String(err), workspaceId: proc.workspaceId },
+        "evict force-kill failed",
+      );
+    }
+    // Synthesize exit if the natural propagation didn't fire (Windows
+    // win-supervisor race) — same trick we use in the dispatcher.
+    if (!proc.exited) {
+      try {
+        proc.client.forceSyntheticExit({
+          code: 0,
+          signal: null,
+          durationMs: 0,
+          killedByUs: true,
+          reason: "cancelled",
+        });
+      } catch (err) {
+        logger.warn(
+          {
+            err: err instanceof Error ? err.message : String(err),
+            workspaceId: proc.workspaceId,
+          },
+          "forceSyntheticExit after evict failed",
+        );
+      }
+    }
   }
 
   function wireEvents(proc: InternalProcess): void {
@@ -323,6 +401,7 @@ export function createWorkspacePiPool(opts: WorkspacePiPoolOptions): WorkspacePi
         idleTimer: null,
         idleSince: null,
         exited: false,
+        recycleAfterCurrent: false,
       };
       processes.set(ctx.workspaceId, proc);
       wireEvents(proc);
@@ -332,13 +411,21 @@ export function createWorkspacePiPool(opts: WorkspacePiPoolOptions): WorkspacePi
     get(workspaceId) {
       const proc = processes.get(workspaceId);
       if (proc === undefined) return undefined;
-      return {
-        workspaceId: proc.workspaceId,
-        client: proc.client,
-        sessionId: proc.sessionId,
-        hasActiveJob: proc.activeJob !== null,
-        idleSince: proc.idleSince,
-      };
+      return snapshotOf(proc);
+    },
+
+    listAll() {
+      return [...processes.values()].map(snapshotOf);
+    },
+
+    markRecycleAfterCurrent(workspaceId) {
+      const proc = processes.get(workspaceId);
+      if (proc === undefined) return;
+      proc.recycleAfterCurrent = true;
+      logger.info(
+        { workspaceId, hasActiveJob: proc.activeJob !== null },
+        "pool: marked workspace pi for recycle after current job",
+      );
     },
 
     setActiveJob(workspaceId, handlers) {
@@ -365,54 +452,28 @@ export function createWorkspacePiPool(opts: WorkspacePiPoolOptions): WorkspacePi
       const proc = processes.get(workspaceId);
       if (proc === undefined) return;
       proc.activeJob = null;
+      // If `/admin pi-update` (or similar) flagged this pi for recycle,
+      // evict NOW instead of arming the idle timer. The next message
+      // for this workspace will respawn pi from scratch — picking up
+      // the freshly-installed pi binary / extensions / skills — and
+      // resume the session via JSONL so the conversation continues.
+      if (proc.recycleAfterCurrent) {
+        logger.info(
+          { workspaceId },
+          "pool: recycling workspace pi after current job (flag was set)",
+        );
+        // Fire-and-forget — we don't want to block the dispatcher's
+        // post-job teardown path on graceful kill timing.
+        void evictInternal(proc, "recycle_after_current");
+        return;
+      }
       armIdleTimer(proc);
     },
 
     async evict(workspaceId, reason) {
       const proc = processes.get(workspaceId);
       if (proc === undefined) return;
-      logger.info({ workspaceId, reason }, "pool: evicting workspace pi");
-      clearIdleTimer(proc);
-      try {
-        proc.client.closeStdin();
-      } catch (err) {
-        logger.warn(
-          { err: err instanceof Error ? err.message : String(err), workspaceId },
-          "evict closeStdin failed",
-        );
-      }
-      const deadline = Date.now() + EVICT_GRACE_MS;
-      while (Date.now() < deadline) {
-        if (proc.exited) return;
-        await sleep(100);
-      }
-      // Force kill.
-      try {
-        await platform.killProcessTree(proc.client.processHandle, "force");
-      } catch (err) {
-        logger.error(
-          { err: err instanceof Error ? err.message : String(err), workspaceId },
-          "evict force-kill failed",
-        );
-      }
-      // Synthesize exit if the natural propagation didn't fire (Windows
-      // win-supervisor race) — same trick we use in the dispatcher.
-      if (!proc.exited) {
-        try {
-          proc.client.forceSyntheticExit({
-            code: 0,
-            signal: null,
-            durationMs: 0,
-            killedByUs: true,
-            reason: "cancelled",
-          });
-        } catch (err) {
-          logger.warn(
-            { err: err instanceof Error ? err.message : String(err), workspaceId },
-            "forceSyntheticExit after evict failed",
-          );
-        }
-      }
+      await evictInternal(proc, reason);
     },
 
     async shutdownAll(shutdownOpts) {

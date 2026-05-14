@@ -543,6 +543,40 @@ export const SPEC_SLASH_COMMANDS: readonly SlashCommandDefinition[] = [
     ],
   },
 
+  // ── /admin (owner-only maintenance) ───────────────
+  //
+  // Self-service update commands the bot owner can run from Discord
+  // instead of SSH-ing to the host. Both are gated owner-only at the
+  // handler level (the upstream dispatcher accepts any collaborator,
+  // so the gate has to live in the handler itself).
+  {
+    name: "admin",
+    description: "Owner-only maintenance (pi update, self-update)",
+    dmPermission: false,
+    options: [
+      {
+        name: "pi-update",
+        type: OPTION_TYPE.SUB_COMMAND,
+        description:
+          "Run `pi update` (pi + installed extensions + skills) and recycle pi children so new spawns use the new versions",
+        options: [
+          {
+            name: "force",
+            type: OPTION_TYPE.BOOLEAN,
+            description:
+              "Also recycle pi children with active jobs (interrupts conversations). Default: queue them to recycle after their current job.",
+          },
+        ],
+      },
+      {
+        name: "self-update",
+        type: OPTION_TYPE.SUB_COMMAND,
+        description:
+          "git pull + npm run build, then exit 0 so the supervisor (PM2 / NSSM) restarts the bot",
+      },
+    ],
+  },
+
   // ── /safe-path (per-project fs-write allowlist) ───
   // Operator-curated set of paths where pi's fs.edit / fs.write / fs.read
   // auto-approve. Without this, developing a real project via the bot is

@@ -161,7 +161,7 @@ async function ensureEmptyDir(dir: string): Promise<void> {
  *
  * Side-effects: best-effort. Missing files/dirs silently skipped.
  */
-async function mirrorPiAuthIntoChildHome(
+export async function mirrorPiAuthIntoChildHome(
   realHome: string,
   childHome: string,
 ): Promise<{ copiedItems: string[]; warnings: string[] }> {

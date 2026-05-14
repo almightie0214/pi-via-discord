@@ -21,7 +21,7 @@ import {
   PermanentError,
   UserDataError,
 } from "@pi-via-discord/types";
-import { type BootContext, bootstrap } from "./bootstrap.js";
+import { type BootContext, bootstrap, mirrorPiAuthIntoChildHome } from "./bootstrap.js";
 
 export async function main(argv: readonly string[]): Promise<number> {
   const command = argv[0];
@@ -203,6 +203,30 @@ async function startCommand(): Promise<number> {
         sharedWikiRoot: boot.services.paths.sharedWikiRoot,
         sharedGraphifyOutDir: boot.services.paths.sharedGraphifyOutDir,
         workspacesRoot: boot.services.paths.workspacesRoot,
+      },
+      admin: {
+        piPool: boot.services.jobDispatcher.piPool,
+        // Re-copy ~/.pi/agent into the child HOME after `pi update`
+        // mutates the real one. Does NOT empty the child home first —
+        // pi children that are still alive have files open there.
+        // `mirrorPiAuthIntoChildHome` uses `fsp.cp` with overwrite so
+        // updated files replace stale ones; stale-but-removed entries
+        // linger but are harmless (pi reads via settings.json#packages,
+        // not by directory scan).
+        refreshPiMirror: async () => {
+          const { homedir } = await import("node:os");
+          return mirrorPiAuthIntoChildHome(homedir(), boot.services.paths.piChildHome);
+        },
+        // PM2's `cwd: __dirname` in ecosystem.config.cjs ensures
+        // process.cwd() is the repo root. Same for direct
+        // `pi-via-discord start` from the repo. /admin self-update
+        // runs `git pull` + `npm run build` here.
+        repoDir: process.cwd(),
+        // Triggering boot.shutdown() inline would deadlock — the
+        // slash-command HTTP response hasn't flushed yet. The handler
+        // schedules shutdown via setTimeout AFTER its editReply; we
+        // just hand it the function.
+        requestShutdown: (reason: string) => boot.shutdown(reason),
       },
     },
     logger: boot.services.logger,
