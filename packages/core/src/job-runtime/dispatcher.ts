@@ -210,16 +210,25 @@ function composePrompt(opts: {
   batch: DebounceBatch;
 }): string {
   const lines: string[] = [];
-  lines.push(
-    `[Discord workspace: ${opts.workspace.threadName}, branch: ${opts.workspace.branchName}]`,
-  );
+  lines.push("<discord_context>");
+  lines.push("This section is private routing context from pi-via-discord.");
+  lines.push("Use it only to choose files/branches and understand attachments.");
+  lines.push("Do NOT quote, summarize, or mention this section in your reply.");
+  lines.push(`workspace: ${opts.workspace.threadName}`);
+  lines.push(`branch: ${opts.workspace.branchName}`);
   if (opts.riskRaised) {
     lines.push(
-      "[Note: parser confidence low; treat destructive operations with extra caution. Confirm before executing.]",
+      "safety_note: parser confidence low; treat destructive operations with extra caution and confirm before executing.",
     );
   }
+  lines.push("</discord_context>");
   lines.push("");
+  lines.push("<user_message>");
+  lines.push(
+    "Reply to the user's intent below. Do not echo this message, attachment URLs, image markers, workspace names, or branch names unless the user explicitly asks.",
+  );
   lines.push(opts.batch.combinedContent);
+  lines.push("</user_message>");
   return lines.join("\n");
 }
 
@@ -769,10 +778,6 @@ export function createJobDispatcher(opts: CreateJobDispatcherOptions): JobDispat
           case "message_update":
             handleMessageUpdate(job, event);
             break;
-          case "message_end": {
-            appendFinalMessageTextIfMissing(job, eventRecord.message);
-            break;
-          }
           case "tool_execution_start": {
             const toolCallId =
               typeof eventRecord.toolCallId === "string" ? eventRecord.toolCallId : ulid();
@@ -843,22 +848,7 @@ export function createJobDispatcher(opts: CreateJobDispatcherOptions): JobDispat
             // arrive separately via `tool_execution_*` top-level events
             // and are intentionally NOT re-extracted here.
             const msg = eventRecord.message as Record<string, unknown> | undefined;
-            if (
-              msg !== undefined &&
-              msg.role === "assistant" &&
-              Array.isArray(msg.content)
-            ) {
-              for (const part of msg.content as Array<Record<string, unknown>>) {
-                if (
-                  part !== null &&
-                  typeof part === "object" &&
-                  part.type === "text" &&
-                  typeof part.text === "string"
-                ) {
-                  reply.appendTextDelta(job.jobId, part.text);
-                }
-              }
-            }
+            appendFinalMessageTextIfMissing(job, msg);
             // Log full payload at info while this code stabilizes —
             // makes it easy to diagnose when pi inevitably changes
             // the shape again. Demote to debug after a week of
