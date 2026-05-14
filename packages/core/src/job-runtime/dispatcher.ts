@@ -311,6 +311,7 @@ export function createJobDispatcher(opts: CreateJobDispatcherOptions): JobDispat
   const queues = new Map<string, ActiveJob[]>();
   const globalReady: ActiveJob[] = [];
   const recentDispatches = new Map<string, number>();
+  const jobsWithTextDelta = new Set<string>();
   let globalRunning = 0;
   let shuttingDown = false;
 
@@ -768,6 +769,10 @@ export function createJobDispatcher(opts: CreateJobDispatcherOptions): JobDispat
           case "message_update":
             handleMessageUpdate(job, event);
             break;
+          case "message_end": {
+            appendFinalMessageTextIfMissing(job, eventRecord.message);
+            break;
+          }
           case "tool_execution_start": {
             const toolCallId =
               typeof eventRecord.toolCallId === "string" ? eventRecord.toolCallId : ulid();
@@ -938,6 +943,7 @@ export function createJobDispatcher(opts: CreateJobDispatcherOptions): JobDispat
    * client (other jobs may reuse it).
    */
   function finalizeJobSuccess(job: ActiveJob): void {
+    jobsWithTextDelta.delete(job.jobId);
     const finishedAt = new Date().toISOString();
     try {
       jobs.finishSuccess(job.jobId, 0);
@@ -952,6 +958,38 @@ export function createJobDispatcher(opts: CreateJobDispatcherOptions): JobDispat
       reason: "agent_end",
     });
     void reply.finalize(job.jobId, { status: "success", exitCode: 0 });
+  }
+
+  function appendFinalMessageTextIfMissing(job: ActiveJob, candidate: unknown): void {
+    if (jobsWithTextDelta.has(job.jobId)) return;
+    const text = extractMessageText(candidate);
+    if (text.length === 0) return;
+    jobsWithTextDelta.add(job.jobId);
+    reply.appendTextDelta(job.jobId, text);
+  }
+
+  function extractMessageText(candidate: unknown): string {
+    if (typeof candidate === "string") return candidate;
+    if (candidate === null || typeof candidate !== "object") return "";
+    const rec = candidate as Record<string, unknown>;
+    if (typeof rec.text === "string") return rec.text;
+    if (typeof rec.content === "string") return rec.content;
+    if (Array.isArray(rec.content)) {
+      return rec.content
+        .map((part) => {
+          if (typeof part === "string") return part;
+          if (part && typeof part === "object") {
+            const partRec = part as Record<string, unknown>;
+            if (typeof partRec.text === "string") return partRec.text;
+            if (typeof partRec.content === "string") return partRec.content;
+          }
+          return "";
+        })
+        .filter((part) => part.length > 0)
+        .join("\n");
+    }
+    if (typeof rec.message === "string") return rec.message;
+    return "";
   }
 
   function handleMessageUpdate(job: ActiveJob, event: RpcEvent): void {
@@ -984,11 +1022,16 @@ export function createJobDispatcher(opts: CreateJobDispatcherOptions): JobDispat
       // under `text`). The renderer is delta-driven so start/end are no-ops
       // here, but we keep them out of the default warn arm.
       case "text_start":
+        break;
       case "text_end":
+        appendFinalMessageTextIfMissing(job, ameRec.text ?? ameRec.message);
         break;
-      case "text_delta":
-        reply.appendTextDelta(job.jobId, typeof ameRec.delta === "string" ? ameRec.delta : "");
+      case "text_delta": {
+        const delta = typeof ameRec.delta === "string" ? ameRec.delta : "";
+        if (delta.length > 0) jobsWithTextDelta.add(job.jobId);
+        reply.appendTextDelta(job.jobId, delta);
         break;
+      }
       // pi's streaming tool-call construction phase (toolcall_start /
       // toolcall_delta / toolcall_end) precedes the spec's `tool_call`
       // execution event. We only react to the execution events below; the
@@ -1051,6 +1094,7 @@ export function createJobDispatcher(opts: CreateJobDispatcherOptions): JobDispat
   }
 
   function handleChildExit(job: ActiveJob, exitInfo: ChildExitInfo): void {
+    jobsWithTextDelta.delete(job.jobId);
     watchdog.disarm(job.jobId);
 
     const finalStatus = deriveFinalStatus(job, exitInfo);

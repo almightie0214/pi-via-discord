@@ -228,6 +228,10 @@ export function createReplyRenderer(opts: CreateReplyRendererOptions): ReplyRend
     return hardLimit;
   }
 
+  function stripInProgressFooter(text: string): string {
+    return text.replace(/_in progress.*$/m, "").trim();
+  }
+
   function attachSentCallback(
     state: ReplyState,
     outboxRowId: string,
@@ -275,8 +279,15 @@ export function createReplyRenderer(opts: CreateReplyRendererOptions): ReplyRend
     const fullText = formatInProgressText(state, currentSectionText(state));
 
     if (fullText.length >= coalesce.continuationThreshold) {
-      splitToContinuation(state);
-      return;
+      const accumulated = currentSectionText(state);
+      if (accumulated.trim().length > 0) {
+        splitToContinuation(state);
+        return;
+      }
+      logger.warn(
+        { jobId, renderedLength: fullText.length },
+        "in-progress render exceeded threshold without assistant text; editing compact view",
+      );
     }
 
     const allowedMentions = buildAllowedMentions({
@@ -307,7 +318,7 @@ export function createReplyRenderer(opts: CreateReplyRendererOptions): ReplyRend
     const primaryPart = inProgress.slice(0, splitAt);
     const continuationPart = inProgress.slice(splitAt);
 
-    const finalizedPrimary = `${primaryPart.replace(/_in progress.*$/m, "").trim()}\n\n_↓ continued_`;
+    const finalizedPrimary = `${stripInProgressFooter(primaryPart)}\n\n_↓ continued_`;
     const allowedMentions = buildAllowedMentions({
       allowedUsers: [state.attribution.requestedBy],
     });
@@ -329,26 +340,34 @@ export function createReplyRenderer(opts: CreateReplyRendererOptions): ReplyRend
       attachSentCallback(state, editRow.id, "edit");
     }
 
-    const continuationRow = outbox.enqueue({
-      threadId: state.threadId,
-      kind: "continuation",
-      refId: state.jobId,
-      payload: {
-        refKind: "send_continuation",
-        jobId: state.jobId,
-        text: applyRedaction(continuationPart.trim()),
-        attribution: state.attribution,
-        allowedMentions,
-      },
-    });
-    attachSentCallback(state, continuationRow.id, "continuation");
+    const continuationText = stripInProgressFooter(continuationPart);
+    if (continuationText.length > 0) {
+      const continuationRow = outbox.enqueue({
+        threadId: state.threadId,
+        kind: "continuation",
+        refId: state.jobId,
+        payload: {
+          refKind: "send_continuation",
+          jobId: state.jobId,
+          text: applyRedaction(continuationText),
+          attribution: state.attribution,
+          allowedMentions,
+        },
+      });
+      attachSentCallback(state, continuationRow.id, "continuation");
+    } else {
+      logger.warn(
+        { jobId: state.jobId },
+        "continuation split produced no text; staying on current message",
+      );
+    }
 
     for (const section of state.textSections) {
       section.finalized = true;
     }
     state.textSections.push({
       index: state.textSections.length,
-      text: "",
+      text: continuationText,
       finalized: false,
     });
     state.lastEditAt = Date.now();
