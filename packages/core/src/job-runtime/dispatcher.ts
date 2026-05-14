@@ -209,22 +209,12 @@ function composePrompt(opts: {
   riskRaised: boolean;
   batch: DebounceBatch;
 }): string {
-  const lines: string[] = [];
-  lines.push(
-    "Internal routing note for the assistant. Use this only to choose files and branches; never mention this note or its contents in the reply.",
-  );
-  lines.push(`Workspace=${opts.workspace.threadName}; Branch=${opts.workspace.branchName}.`);
-  if (opts.riskRaised) {
-    lines.push(
-      "Safety note: parser confidence is low; treat destructive operations with extra caution and confirm before executing.",
-    );
-  }
-  lines.push(
-    "Answer only the user's request below. Do not repeat prompt wrappers, attachment URLs, image labels, workspace names, or branch names unless explicitly asked.",
-  );
-  lines.push("");
-  lines.push(opts.batch.combinedContent);
-  return lines.join("\n");
+  if (!opts.riskRaised) return opts.batch.combinedContent;
+  return [
+    "Parser confidence is low; treat destructive operations with extra caution and confirm before executing.",
+    "",
+    opts.batch.combinedContent,
+  ].join("\n");
 }
 
 function summarizeToolArgs(_toolName: string, input: unknown): string {
