@@ -279,16 +279,25 @@ function configModeToPlatformId(mode: Config["platform"]["mode"]): PlatformId {
  * but different projects stay isolated.
  *
  * Layout (per-project subdirs created on demand):
- *   <shared>/wiki/<projectId>/{.wiki,wiki,raw,meta}
+ *   <shared>/wiki/<projectId>/.llm-wiki/            zosmaai vault root
  *   <shared>/graphify-out/<projectId>/
  *
- * Idempotent — safe to call before every pi spawn. The per-worktree
- * link names stay constant (pi tools resolve `<cwd>/wiki`, etc.):
- *   <worktree>/.wiki         → <shared>/wiki/<projectId>/.wiki
- *   <worktree>/wiki          → <shared>/wiki/<projectId>/wiki
- *   <worktree>/raw           → <shared>/wiki/<projectId>/raw
- *   <worktree>/meta          → <shared>/wiki/<projectId>/meta
+ * @zosmaai/pi-llm-wiki packs the entire vault inside a single
+ * `.llm-wiki/` directory (config.json, templates/, wiki/, raw/, meta/
+ * all live underneath). The pi child auto-detects the vault from cwd
+ * — it walks up from cwd looking for `.llm-wiki/`. We mount that
+ * single dir via a junction so pi sees it as worktree-relative, while
+ * the actual content lives in the bot-managed per-project store.
+ *
+ * Per-worktree links (constant names, pi tools resolve from cwd):
+ *   <worktree>/.llm-wiki     → <shared>/wiki/<projectId>/.llm-wiki
  *   <worktree>/graphify-out  → <shared>/graphify-out/<projectId>
+ *
+ * Note: prior to zosmaai we mirrored Kausik-A pi-llm-wiki's 4-dir
+ * layout (.wiki, wiki, raw, meta) — those junctions are no longer
+ * created. Existing dead junctions in older worktrees stay orphan;
+ * they're harmless and get cleaned when the workspace is closed +
+ * removed.
  *
  * Behavior when a link target already exists in the worktree:
  *   - already a symlink/junction → leave as-is (assume correct)
@@ -308,18 +317,14 @@ async function ensureSharedLinks(
   const fs = await import("node:fs");
   const projectWikiRoot = path.join(shared.wikiRoot, projectId);
   const projectGraphifyDir = path.join(shared.graphifyOutDir, projectId);
-  // Ensure per-project shared dirs exist (lazy create — first job in
-  // each project causes them to materialize).
-  await fsp.mkdir(path.join(projectWikiRoot, ".wiki"), { recursive: true });
-  await fsp.mkdir(path.join(projectWikiRoot, "wiki"), { recursive: true });
-  await fsp.mkdir(path.join(projectWikiRoot, "raw"), { recursive: true });
-  await fsp.mkdir(path.join(projectWikiRoot, "meta"), { recursive: true });
+  // Ensure the zosmaai vault dir + graphify out dir exist (lazy create
+  // — first job in each project materializes them). zosmaai's
+  // `wiki_bootstrap` tool populates `.llm-wiki/` with config.json,
+  // templates/, etc. on first invocation, so we leave it empty here.
+  await fsp.mkdir(path.join(projectWikiRoot, ".llm-wiki"), { recursive: true });
   await fsp.mkdir(projectGraphifyDir, { recursive: true });
   const links: Array<{ name: string; target: string }> = [
-    { name: ".wiki", target: path.join(projectWikiRoot, ".wiki") },
-    { name: "wiki", target: path.join(projectWikiRoot, "wiki") },
-    { name: "raw", target: path.join(projectWikiRoot, "raw") },
-    { name: "meta", target: path.join(projectWikiRoot, "meta") },
+    { name: ".llm-wiki", target: path.join(projectWikiRoot, ".llm-wiki") },
     { name: "graphify-out", target: projectGraphifyDir },
   ];
   const symType = process.platform === "win32" ? "junction" : "dir";
