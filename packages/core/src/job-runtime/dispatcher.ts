@@ -358,11 +358,17 @@ function renderModelError(provider: string, model: string, raw: string): string 
         : null;
   const detailBits: string[] = [];
   if (planType !== null) detailBits.push(`plan: \`${planType}\``);
-  if (resetsAt !== null && resetsAt > 0) {
-    detailBits.push(`resets: <t:${resetsAt}:R>`);
-  } else if (resetsIn !== null && resetsIn > 0) {
-    const eta = Math.floor(Date.now() / 1000) + resetsIn;
-    detailBits.push(`resets: <t:${eta}:R>`);
+  const resetEpoch =
+    resetsAt !== null && resetsAt > 0
+      ? resetsAt
+      : resetsIn !== null && resetsIn > 0
+        ? Math.floor(Date.now() / 1000) + resetsIn
+        : null;
+  if (resetEpoch !== null) {
+    // `:f` = "May 15, 2026 4:42 AM"  ·  `:R` = "in 3 hours"
+    // Show both so the operator sees the absolute time AND a humanized
+    // delta. Discord renders each timestamp in the viewer's locale.
+    detailBits.push(`resets: <t:${resetEpoch}:f> (<t:${resetEpoch}:R>)`);
   }
   if (requestId !== null) detailBits.push(`req: \`${requestId}\``);
   if (detailBits.length > 0) lines.push(detailBits.join(" · "));
