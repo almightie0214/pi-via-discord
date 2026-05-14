@@ -278,6 +278,112 @@ function summarizeToolResult(ame: Record<string, unknown>): string {
   }
 }
 
+/**
+ * Format a provider error message (the raw `errorMessage` field pi puts
+ * on a failed assistant `message_end`) into a Discord-friendly block.
+ *
+ * Pi prefixes the JSON with a provider tag (`Codex error: {...}`,
+ * `400 {...}`, etc.). Strip that, try to parse the rest as JSON,
+ * extract the known fields (`error.type`, `error.message`, quota
+ * metadata, rate-limit reset timestamps, request_id, …) and render
+ * them as a structured block. Fall through to the raw text if any
+ * step doesn't match the expected shape.
+ */
+function renderModelError(provider: string, model: string, raw: string): string {
+  const trimmed = raw.trim();
+  // Pull the leading prefix off and locate the JSON body.
+  const jsonStart = trimmed.indexOf("{");
+  const prefix = jsonStart > 0 ? trimmed.slice(0, jsonStart).trim() : null;
+  const jsonPart = jsonStart >= 0 ? trimmed.slice(jsonStart) : null;
+  let parsed: Record<string, unknown> | null = null;
+  if (jsonPart !== null) {
+    try {
+      const v = JSON.parse(jsonPart);
+      if (v !== null && typeof v === "object" && !Array.isArray(v)) {
+        parsed = v as Record<string, unknown>;
+      }
+    } catch {
+      /* fall through to raw-text rendering */
+    }
+  }
+
+  const head = `⚠️ Model error · ${provider} · ${model}`;
+  if (parsed === null) {
+    const tail = trimmed.length > 800 ? `${trimmed.slice(0, 800)}\n…(truncated)` : trimmed;
+    return `${head}\n\`\`\`\n${tail}\n\`\`\``;
+  }
+
+  const lines: string[] = [head];
+  const inner =
+    parsed.error !== undefined && typeof parsed.error === "object" && parsed.error !== null
+      ? (parsed.error as Record<string, unknown>)
+      : parsed;
+
+  const errType = typeof inner.type === "string" ? inner.type : null;
+  const errMsg = typeof inner.message === "string" ? inner.message : null;
+  const statusCode =
+    typeof parsed.status_code === "number"
+      ? parsed.status_code
+      : typeof parsed.statusCode === "number"
+        ? parsed.statusCode
+        : prefix !== null && /^\d{3}$/.test(prefix)
+          ? Number(prefix)
+          : null;
+  const requestId =
+    typeof parsed.request_id === "string"
+      ? parsed.request_id
+      : typeof parsed.requestId === "string"
+        ? parsed.requestId
+        : null;
+
+  const headerBits: string[] = [];
+  if (statusCode !== null) headerBits.push(`HTTP ${statusCode}`);
+  if (errType !== null) headerBits.push(`type=\`${errType}\``);
+  if (headerBits.length > 0) lines.push(headerBits.join(" · "));
+  if (errMsg !== null) lines.push(`> ${errMsg}`);
+
+  // OpenAI Codex quota-specific fields
+  const planType = typeof inner.plan_type === "string" ? inner.plan_type : null;
+  const resetsAt =
+    typeof inner.resets_at === "number"
+      ? inner.resets_at
+      : typeof inner.resetsAt === "number"
+        ? inner.resetsAt
+        : null;
+  const resetsIn =
+    typeof inner.resets_in_seconds === "number"
+      ? inner.resets_in_seconds
+      : typeof inner.resetsInSeconds === "number"
+        ? inner.resetsInSeconds
+        : null;
+  const detailBits: string[] = [];
+  if (planType !== null) detailBits.push(`plan: \`${planType}\``);
+  if (resetsAt !== null && resetsAt > 0) {
+    detailBits.push(`resets: <t:${resetsAt}:R>`);
+  } else if (resetsIn !== null && resetsIn > 0) {
+    const eta = Math.floor(Date.now() / 1000) + resetsIn;
+    detailBits.push(`resets: <t:${eta}:R>`);
+  }
+  if (requestId !== null) detailBits.push(`req: \`${requestId}\``);
+  if (detailBits.length > 0) lines.push(detailBits.join(" · "));
+
+  // Headers: extract the genuinely useful Codex usage % lines (skip
+  // window-minutes / reset-after-seconds which we cover above).
+  const headers = parsed.headers as Record<string, unknown> | undefined;
+  if (headers !== undefined && typeof headers === "object") {
+    const usageBits: string[] = [];
+    const primary = headers["X-Codex-Primary-Used-Percent"];
+    const secondary = headers["X-Codex-Secondary-Used-Percent"];
+    const activeLimit = headers["X-Codex-Active-Limit"];
+    if (typeof primary === "string") usageBits.push(`primary ${primary}%`);
+    if (typeof secondary === "string") usageBits.push(`secondary ${secondary}%`);
+    if (typeof activeLimit === "string") usageBits.push(`tier \`${activeLimit}\``);
+    if (usageBits.length > 0) lines.push(`usage: ${usageBits.join(" · ")}`);
+  }
+
+  return lines.join("\n");
+}
+
 export function createJobDispatcher(opts: CreateJobDispatcherOptions): JobDispatcher {
   const { db, config, platform, git, worktree: _worktree, commitAuthor, logger, metrics } = opts;
   const jobs: JobRepo = createJobRepo(db);
@@ -854,15 +960,8 @@ export function createJobDispatcher(opts: CreateJobDispatcherOptions): JobDispat
             ) {
               const provider = typeof msg.provider === "string" ? msg.provider : "?";
               const model = typeof msg.model === "string" ? msg.model : "?";
-              const stopReason = typeof msg.stopReason === "string" ? msg.stopReason : "?";
-              const errPreview =
-                msg.errorMessage.length > 1500
-                  ? `${msg.errorMessage.slice(0, 1500)}\n…(truncated)`
-                  : msg.errorMessage;
-              reply.appendTextDelta(
-                job.jobId,
-                `⚠️ Model error (${provider} · ${model} · stop=${stopReason}):\n\`\`\`\n${errPreview}\n\`\`\``,
-              );
+              const rendered = renderModelError(provider, model, msg.errorMessage);
+              reply.appendTextDelta(job.jobId, rendered);
             }
             // Diagnostic — dump role + content shape so we can
             // confirm which of the two per-turn message_end events
