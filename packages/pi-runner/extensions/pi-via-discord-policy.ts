@@ -69,7 +69,40 @@ function readProtectedBranches(): readonly string[] {
   }
 }
 
+let toolsDumped = false;
+
 export default function piDiscordPolicy(pi: ExtensionAPI): void {
+  pi.on("before_agent_start", (_event: unknown, _ctx: ExtensionContext): undefined => {
+    // Fires per agent turn — by this time a job is active so stderr is
+    // forwarded by the workspace pool. Dump once per pi child to find
+    // the duplicate tool name Anthropic 400 refuses to identify.
+    if (toolsDumped) return undefined;
+    toolsDumped = true;
+    try {
+      const tools = pi.getAllTools?.();
+      if (!Array.isArray(tools)) return undefined;
+      const counts = new Map<string, number>();
+      for (const t of tools) {
+        const name = (t as { name?: unknown })?.name;
+        if (typeof name === "string") counts.set(name, (counts.get(name) ?? 0) + 1);
+      }
+      const dupes = [...counts.entries()].filter(([, n]) => n > 1);
+      const proc = (globalThis as { process: { stderr: { write(s: string): void } } }).process;
+      proc.stderr.write(
+        `[pi-via-discord policy] tools registered: ${tools.length} (unique=${counts.size})\n`,
+      );
+      if (dupes.length > 0) {
+        proc.stderr.write(`[pi-via-discord policy] DUPLICATES: ${JSON.stringify(dupes)}\n`);
+      }
+      proc.stderr.write(
+        `[pi-via-discord policy] tool list: ${[...counts.keys()].sort().join(",")}\n`,
+      );
+    } catch {
+      // Diagnostic only.
+    }
+    return undefined;
+  });
+
   pi.on("tool_call", async (event: ToolCallEvent, ctx: ExtensionContext): Promise<
     | { block: true; reason: string }
     | undefined
@@ -121,36 +154,8 @@ export default function piDiscordPolicy(pi: ExtensionAPI): void {
       // ctx.ui.setStatus is optional; ignore if pi changed the API surface.
     }
 
-    // Diagnostic: dump every registered tool name so we can spot the
-    // duplicate that Anthropic 400 "Tool names must be unique" refuses
-    // to identify. Counts occurrences; logs only names with count > 1
-    // plus the full alphabetised list. Stderr is forwarded to the parent
-    // (pm2 logs) by pi's child-process plumbing.
-    try {
-      const tools = pi.getAllTools?.();
-      if (Array.isArray(tools)) {
-        const counts = new Map<string, number>();
-        for (const t of tools) {
-          const name = (t as { name?: unknown })?.name;
-          if (typeof name === "string") {
-            counts.set(name, (counts.get(name) ?? 0) + 1);
-          }
-        }
-        const dupes = [...counts.entries()].filter(([, n]) => n > 1);
-        const proc = (globalThis as { process: { stderr: { write(s: string): void } } }).process;
-        proc.stderr.write(
-          `[pi-via-discord policy] tools registered: ${tools.length} (unique=${counts.size})\n`,
-        );
-        if (dupes.length > 0) {
-          proc.stderr.write(
-            `[pi-via-discord policy] DUPLICATE tool names: ${JSON.stringify(dupes)}\n`,
-          );
-        }
-        const sorted = [...counts.keys()].sort();
-        proc.stderr.write(`[pi-via-discord policy] tool list: ${sorted.join(",")}\n`);
-      }
-    } catch {
-      // Diagnostic only — never break session_start.
-    }
+    // Tool list diagnostic lives in `before_agent_start` (above) — by then a
+    // job is active so the workspace pool forwards stderr to pm2 logs.
+    // Dumping here would fire before activeJob is set and get suppressed.
   });
 }
