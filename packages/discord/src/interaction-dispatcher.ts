@@ -17,6 +17,7 @@
 import type { ApprovalService, PairingService } from "@pi-via-discord/core";
 import type { Logger } from "@pi-via-discord/observability";
 import type {
+  AutocompleteInteraction,
   ButtonInteraction,
   ChatInputCommandInteraction,
   Client,
@@ -24,9 +25,11 @@ import type {
 } from "discord.js";
 import { MessageFlags } from "discord.js";
 import {
+  type SlashAutocompleteHandler,
   type SlashCommandContext,
   type SlashCommandHandler,
   type SlashCommandServices,
+  createAutocompleteRegistry,
   createHandlerRegistry,
 } from "./slash-handlers.js";
 
@@ -38,6 +41,8 @@ export interface InteractionDispatcherOptions {
   readonly logger: Logger;
   /** Test seam: override the handler registry. */
   readonly handlers?: Record<string, SlashCommandHandler>;
+  /** Test seam: override the autocomplete handler registry. */
+  readonly autocompleteHandlers?: Record<string, SlashAutocompleteHandler>;
 }
 
 export interface InteractionDispatcher {
@@ -51,9 +56,10 @@ export function createInteractionDispatcher(
   opts: InteractionDispatcherOptions,
 ): InteractionDispatcher {
   const handlers = opts.handlers ?? createHandlerRegistry();
+  const autocompleteHandlers = opts.autocompleteHandlers ?? createAutocompleteRegistry();
   let running = false;
 
-  function commandKey(interaction: ChatInputCommandInteraction): string {
+  function commandKey(interaction: ChatInputCommandInteraction | AutocompleteInteraction): string {
     // discord.js raises if the subcommand isn't required at definition
     // time — we use getSubcommand(false) to mean "if any subcommand".
     const sub = interaction.options.getSubcommand(false);
@@ -199,9 +205,38 @@ export function createInteractionDispatcher(
     }
   }
 
+  function isAutocompleteInteraction(interaction: Interaction): interaction is AutocompleteInteraction {
+    const maybe = interaction as { isAutocomplete?: unknown };
+    return typeof maybe.isAutocomplete === "function" && maybe.isAutocomplete() === true;
+  }
+
+  async function handleAutocomplete(interaction: AutocompleteInteraction): Promise<void> {
+    const fullName = commandKey(interaction);
+    const handler = autocompleteHandlers[fullName] ?? autocompleteHandlers[interaction.commandName];
+    if (handler === undefined) {
+      await interaction.respond([]);
+      return;
+    }
+    try {
+      await handler({ interaction, services: opts.services });
+    } catch (err) {
+      opts.logger.warn(
+        { err: err instanceof Error ? err.message : String(err), fullName },
+        "autocomplete handler failed",
+      );
+      try {
+        await interaction.respond([]);
+      } catch {
+        // ignore expired interaction token
+      }
+    }
+  }
+
   async function handle(interaction: Interaction): Promise<void> {
     try {
-      if (interaction.isChatInputCommand()) {
+      if (isAutocompleteInteraction(interaction)) {
+        await handleAutocomplete(interaction);
+      } else if (interaction.isChatInputCommand()) {
         await handleSlashCommand(interaction);
       } else if (interaction.isButton()) {
         await handleButton(interaction);

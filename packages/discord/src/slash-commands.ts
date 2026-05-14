@@ -31,6 +31,7 @@ export interface SlashCommandOption {
   readonly type: number;
   readonly required?: boolean;
   readonly choices?: readonly SlashCommandChoice[];
+  readonly autocomplete?: boolean;
   readonly options?: readonly SlashCommandOption[];
 }
 
@@ -443,26 +444,44 @@ export const SPEC_SLASH_COMMANDS: readonly SlashCommandDefinition[] = [
       {
         name: "model",
         type: OPTION_TYPE.SUB_COMMAND,
-        description: "Change pi's model for this workspace's pi session",
+        description: "Select one enabled model for this workspace's pi session",
         options: [
           {
-            name: "provider",
+            name: "model",
             type: OPTION_TYPE.STRING,
-            description: "Provider id (e.g., openai-codex, anthropic)",
+            description: "Enabled model to use",
             required: true,
-          },
-          {
-            name: "model-id",
-            type: OPTION_TYPE.STRING,
-            description: "Model id (e.g., gpt-5.5, claude-sonnet-4-5)",
-            required: true,
+            autocomplete: true,
           },
         ],
       },
       {
         name: "models",
         type: OPTION_TYPE.SUB_COMMAND,
-        description: "List models available to pi",
+        description: "List enabled models available to pi",
+      },
+      {
+        name: "scoped-models",
+        type: OPTION_TYPE.SUB_COMMAND,
+        description: "List or change enabled/disabled pi models",
+        options: [
+          {
+            name: "action",
+            type: OPTION_TYPE.STRING,
+            description: "What to do",
+            choices: [
+              { name: "list", value: "list" },
+              { name: "enable", value: "enable" },
+              { name: "disable", value: "disable" },
+            ],
+          },
+          {
+            name: "model",
+            type: OPTION_TYPE.STRING,
+            description: "Model to enable or disable",
+            autocomplete: true,
+          },
+        ],
       },
       {
         name: "thinking",

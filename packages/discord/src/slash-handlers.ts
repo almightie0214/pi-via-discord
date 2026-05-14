@@ -4,6 +4,8 @@
 // reply formatter. Handler key is `command` for top-level commands and
 // `command.subcommand` for grouped commands.
 
+import fsp from "node:fs/promises";
+import os from "node:os";
 import path from "node:path";
 import type {
   ApprovalService,
@@ -16,7 +18,7 @@ import type {
 import type { GitService } from "@pi-via-discord/git";
 import type { Logger } from "@pi-via-discord/observability";
 import type { SafePathRepo } from "@pi-via-discord/storage";
-import type { ChatInputCommandInteraction } from "discord.js";
+import type { AutocompleteInteraction, ChatInputCommandInteraction } from "discord.js";
 
 /**
  * Resolved filesystem locations the bot uses. Slash commands like
@@ -664,18 +666,210 @@ async function requireWorkspace(
   return { id: ws.id, worktreePath: ws.worktreePath };
 }
 
+type PiModelInfo = {
+  readonly provider?: unknown;
+  readonly id?: unknown;
+  readonly modelId?: unknown;
+  readonly name?: unknown;
+  readonly label?: unknown;
+};
+
+type NormalizedPiModel = {
+  readonly provider: string;
+  readonly id: string;
+  readonly name?: string;
+};
+
+function normalizePiModel(model: PiModelInfo): NormalizedPiModel | null {
+  const provider = typeof model.provider === "string" ? model.provider : "";
+  const id =
+    typeof model.id === "string"
+      ? model.id
+      : typeof model.modelId === "string"
+        ? model.modelId
+        : "";
+  if (provider.length === 0 || id.length === 0) return null;
+  const displayName =
+    typeof model.name === "string"
+      ? model.name
+      : typeof model.label === "string"
+        ? model.label
+        : undefined;
+  return displayName ? { provider, id, name: displayName } : { provider, id };
+}
+
+function fullModelId(model: NormalizedPiModel): string {
+  return `${model.provider}/${model.id}`;
+}
+
+function splitModelReference(ref: string): { provider: string; modelId: string } | null {
+  const slash = ref.indexOf("/");
+  if (slash <= 0 || slash === ref.length - 1) return null;
+  return { provider: ref.slice(0, slash), modelId: ref.slice(slash + 1) };
+}
+
+function stripThinkingSuffix(pattern: string): string {
+  const idx = pattern.lastIndexOf(":");
+  if (idx === -1) return pattern;
+  const suffix = pattern.slice(idx + 1);
+  return ["off", "minimal", "low", "medium", "high", "xhigh"].includes(suffix)
+    ? pattern.slice(0, idx)
+    : pattern;
+}
+
+function wildcardToRegExp(pattern: string): RegExp {
+  const escaped = pattern
+    .replace(/[|\\{}()[\]^$+.]/g, "\\$&")
+    .replace(/\*/g, ".*")
+    .replace(/\?/g, ".");
+  return new RegExp(`^${escaped}$`, "i");
+}
+
+function modelMatchesPattern(model: NormalizedPiModel, rawPattern: string): boolean {
+  const pattern = stripThinkingSuffix(rawPattern.trim());
+  if (pattern.length === 0) return false;
+  const full = fullModelId(model);
+  const lower = pattern.toLowerCase();
+  if (pattern.includes("*") || pattern.includes("?")) {
+    const re = wildcardToRegExp(pattern);
+    return re.test(full) || re.test(model.id);
+  }
+  if (full.toLowerCase() === lower || model.id.toLowerCase() === lower) return true;
+  return (
+    model.id.toLowerCase().includes(lower) ||
+    (model.name !== undefined && model.name.toLowerCase().includes(lower))
+  );
+}
+
+function filterEnabledModels(
+  models: readonly NormalizedPiModel[],
+  enabledPatterns: readonly string[] | undefined,
+): NormalizedPiModel[] {
+  if (enabledPatterns === undefined || enabledPatterns.length === 0) return [...models];
+  const seen = new Set<string>();
+  const enabled: NormalizedPiModel[] = [];
+  for (const pattern of enabledPatterns) {
+    for (const model of models) {
+      const full = fullModelId(model);
+      if (!seen.has(full) && modelMatchesPattern(model, pattern)) {
+        seen.add(full);
+        enabled.push(model);
+      }
+    }
+  }
+  return enabled;
+}
+
+async function settingsFilePaths(services: SlashCommandServices): Promise<string[]> {
+  const paths = [
+    path.join(os.homedir(), ".pi", "agent", "settings.json"),
+    path.join(services.paths.piChildHome, ".pi", "agent", "settings.json"),
+  ];
+  return [...new Set(paths)];
+}
+
+async function readJsonFile(filePath: string): Promise<Record<string, unknown> | null> {
+  try {
+    const raw = await fsp.readFile(filePath, "utf8");
+    const parsed = JSON.parse(raw) as unknown;
+    return parsed !== null && typeof parsed === "object" && !Array.isArray(parsed)
+      ? (parsed as Record<string, unknown>)
+      : {};
+  } catch (err) {
+    if ((err as NodeJS.ErrnoException).code === "ENOENT") return null;
+    throw err;
+  }
+}
+
+async function readEnabledModelPatterns(
+  services: SlashCommandServices,
+): Promise<string[] | undefined> {
+  for (const filePath of await settingsFilePaths(services)) {
+    const settings = await readJsonFile(filePath);
+    const enabledModels = settings?.enabledModels;
+    if (Array.isArray(enabledModels)) {
+      return enabledModels.filter((item): item is string => typeof item === "string");
+    }
+  }
+  return undefined;
+}
+
+async function writeEnabledModelPatterns(
+  services: SlashCommandServices,
+  patterns: readonly string[] | undefined,
+): Promise<void> {
+  for (const filePath of await settingsFilePaths(services)) {
+    const settings = (await readJsonFile(filePath)) ?? {};
+    if (patterns === undefined) {
+      delete settings.enabledModels;
+    } else {
+      settings.enabledModels = [...patterns];
+    }
+    await fsp.mkdir(path.dirname(filePath), { recursive: true });
+    await fsp.writeFile(`${filePath}.tmp`, `${JSON.stringify(settings, null, 2)}\n`, "utf8");
+    await fsp.rename(`${filePath}.tmp`, filePath);
+  }
+}
+
+async function getPiModels(
+  services: SlashCommandServices,
+  workspaceId: string,
+): Promise<NormalizedPiModel[]> {
+  const r = (await services.jobDispatcher.callPiRpc({
+    workspaceId,
+    type: "get_available_models",
+  })) as { models?: PiModelInfo[] } | null;
+  return (r?.models ?? []).map(normalizePiModel).filter((m): m is NormalizedPiModel => m !== null);
+}
+
+function formatModelLines(
+  models: readonly NormalizedPiModel[],
+  enabledPatterns?: readonly string[],
+): string[] {
+  const enabled = new Set(filterEnabledModels(models, enabledPatterns).map(fullModelId));
+  return models.map((m) => {
+    const status = enabled.has(fullModelId(m)) ? "✓" : "✗";
+    return `${status} ${fullModelId(m)}${m.name ? ` — ${m.name}` : ""}`;
+  });
+}
+
+function truncateLines(header: string, lines: readonly string[]): string {
+  const out = [header];
+  for (const line of lines) {
+    const next = [...out, line].join("\n");
+    if (next.length > 1900) {
+      out.push(`…(${lines.length - out.length + 1} more)`);
+      break;
+    }
+    out.push(line);
+  }
+  return out.join("\n");
+}
+
 const piModel: SlashCommandHandler = async ({ interaction, services }) => {
   const ws = await requireWorkspace(interaction, services);
   if (ws === null) return;
-  const provider = interaction.options.getString("provider", true);
-  const modelId = interaction.options.getString("model-id", true);
+  const selected = interaction.options.getString("model", true);
+  const ref = splitModelReference(selected);
+  if (ref === null) {
+    await interaction.editReply("Select a model from the autocomplete list (`provider/model-id`).");
+    return;
+  }
   try {
+    const models = await getPiModels(services, ws.id);
+    const enabled = filterEnabledModels(models, await readEnabledModelPatterns(services));
+    if (!enabled.some((m) => fullModelId(m) === selected)) {
+      await interaction.editReply(
+        `Model is not enabled for this workspace: \`${selected}\`. Use \`/pi scoped-models action:enable\` first.`,
+      );
+      return;
+    }
     await services.jobDispatcher.callPiRpc({
       workspaceId: ws.id,
       type: "set_model",
-      params: { provider, modelId },
+      params: ref,
     });
-    await interaction.editReply(`Model set: \`${provider} / ${modelId}\`.`);
+    await interaction.editReply(`Model set: \`${selected}\`.`);
   } catch (err) {
     await interaction.editReply(`set_model failed: ${shortError(err)}`);
   }
@@ -685,21 +879,69 @@ const piModels: SlashCommandHandler = async ({ interaction, services }) => {
   const ws = await requireWorkspace(interaction, services);
   if (ws === null) return;
   try {
-    const r = (await services.jobDispatcher.callPiRpc({
-      workspaceId: ws.id,
-      type: "get_available_models",
-    })) as { models?: Array<{ provider: string; modelId: string; label?: string }> } | null;
-    const models = r?.models ?? [];
+    const models = await getPiModels(services, ws.id);
     if (models.length === 0) {
       await interaction.editReply("Pi reported no available models. Check pi auth.");
       return;
     }
-    const lines = models.map(
-      (m) => `• \`${m.provider} / ${m.modelId}\`${m.label ? `  — ${m.label}` : ""}`,
+    const enabled = filterEnabledModels(models, await readEnabledModelPatterns(services));
+    await interaction.editReply(
+      truncateLines(
+        `**Enabled models** (${enabled.length}/${models.length})`,
+        enabled.map((m) => `• \`${fullModelId(m)}\`${m.name ? ` — ${m.name}` : ""}`),
+      ),
     );
-    await interaction.editReply(["**Available models**", ...lines].join("\n"));
   } catch (err) {
     await interaction.editReply(`get_available_models failed: ${shortError(err)}`);
+  }
+};
+
+const piScopedModels: SlashCommandHandler = async ({ interaction, services }) => {
+  const ws = await requireWorkspace(interaction, services);
+  if (ws === null) return;
+  const action = interaction.options.getString("action") ?? "list";
+  try {
+    const models = await getPiModels(services, ws.id);
+    if (models.length === 0) {
+      await interaction.editReply("Pi reported no available models. Check pi auth.");
+      return;
+    }
+    const current = await readEnabledModelPatterns(services);
+    const selected = interaction.options.getString("model");
+
+    if (action === "enable" || action === "disable") {
+      if (selected === null) {
+        await interaction.editReply("`model` is required for enable/disable.");
+        return;
+      }
+      if (!models.some((m) => fullModelId(m) === selected)) {
+        await interaction.editReply(`Unknown model: \`${selected}\`.`);
+        return;
+      }
+      const allIds = models.map(fullModelId);
+      const currentIds = new Set(filterEnabledModels(models, current).map(fullModelId));
+      if (action === "enable") currentIds.add(selected);
+      else currentIds.delete(selected);
+      const next = currentIds.size === allIds.length ? undefined : allIds.filter((id) => currentIds.has(id));
+      await writeEnabledModelPatterns(services, next);
+      const snap = services.admin.piPool.get(ws.id);
+      if (snap !== undefined && !snap.hasActiveJob) {
+        await services.admin.piPool.evict(ws.id, "scoped models changed");
+      } else if (snap !== undefined) {
+        services.admin.piPool.markRecycleAfterCurrent(ws.id);
+      }
+      const verb = action === "enable" ? "Enabled" : "Disabled";
+      await interaction.editReply(
+        `${verb}: \`${selected}\`. The workspace pi process will reload scoped models on next spawn.`,
+      );
+      return;
+    }
+
+    await interaction.editReply(
+      truncateLines(`**Scoped models** (${models.length} total)`, formatModelLines(models, current)),
+    );
+  } catch (err) {
+    await interaction.editReply(`scoped-models failed: ${shortError(err)}`);
   }
 };
 
@@ -1411,6 +1653,65 @@ const adminSelfUpdate: SlashCommandHandler = async ({ interaction, services }) =
   }, 1500);
 };
 
+// ─── autocomplete registry ────────────────────────────────────────────────
+
+export type SlashAutocompleteHandler = (ctx: {
+  readonly interaction: AutocompleteInteraction;
+  readonly services: SlashCommandServices;
+}) => Promise<void>;
+
+function focusedOption(interaction: AutocompleteInteraction): string {
+  const focused = interaction.options.getFocused(true);
+  return String(focused.value ?? "").toLowerCase();
+}
+
+async function modelAutocomplete(
+  interaction: AutocompleteInteraction,
+  services: SlashCommandServices,
+  scope: "enabled" | "all",
+): Promise<void> {
+  const ws = services.workspace.getByThread(interaction.channelId);
+  if (ws === null) {
+    await interaction.respond([]);
+    return;
+  }
+  try {
+    const models = await getPiModels(services, ws.id);
+    const scoped =
+      scope === "enabled" ? filterEnabledModels(models, await readEnabledModelPatterns(services)) : models;
+    const query = focusedOption(interaction);
+    const choices = scoped
+      .filter((m) => {
+        const haystack = `${fullModelId(m)} ${m.name ?? ""}`.toLowerCase();
+        return query.length === 0 || haystack.includes(query);
+      })
+      .slice(0, 25)
+      .map((m) => {
+        const value = fullModelId(m);
+        const label = `${m.id} [${m.provider}]${m.name ? ` — ${m.name}` : ""}`;
+        return { name: label.slice(0, 100), value };
+      });
+    await interaction.respond(choices);
+  } catch {
+    await interaction.respond([]);
+  }
+}
+
+const piModelAutocomplete: SlashAutocompleteHandler = async ({ interaction, services }) => {
+  await modelAutocomplete(interaction, services, "enabled");
+};
+
+const piScopedModelsAutocomplete: SlashAutocompleteHandler = async ({ interaction, services }) => {
+  await modelAutocomplete(interaction, services, "all");
+};
+
+export function createAutocompleteRegistry(): Record<string, SlashAutocompleteHandler> {
+  return {
+    "pi.model": piModelAutocomplete,
+    "pi.scoped-models": piScopedModelsAutocomplete,
+  };
+}
+
 // ─── handler registry ─────────────────────────────────────────────────────
 
 export function createHandlerRegistry(): Record<string, SlashCommandHandler> {
@@ -1454,6 +1755,7 @@ export function createHandlerRegistry(): Record<string, SlashCommandHandler> {
     "pi.mode": piMode,
     "pi.model": piModel,
     "pi.models": piModels,
+    "pi.scoped-models": piScopedModels,
     "pi.thinking": piThinking,
     "pi.stats": piStats,
     "pi.compact": piCompact,
