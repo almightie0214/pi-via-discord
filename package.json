@@ -10,9 +10,10 @@
   },
   "workspaces": ["packages/*"],
   "scripts": {
-    "build": "npm run build:types && npm run build:foundation && npm run build:domain && npm run build:runtime && npm run build:cli",
+    "build": "npm run build:types && npm run build:foundation && npm run build:supervisor && npm run build:domain && npm run build:runtime && npm run build:cli",
     "build:types": "npm run build -w @pi-via-discord/types",
     "build:foundation": "npm run build -w @pi-via-discord/platform && npm run build -w @pi-via-discord/config && npm run build -w @pi-via-discord/redaction && npm run build -w @pi-via-discord/observability",
+    "build:supervisor": "node scripts/build-supervisor.mjs",
     "build:domain": "npm run build -w @pi-via-discord/storage && npm run build -w @pi-via-discord/git && npm run build -w @pi-via-discord/approval",
     "build:runtime": "npm run build -w @pi-via-discord/pi-runner && npm run build -w @pi-via-discord/core && npm run build -w @pi-via-discord/discord",
     "build:cli": "npm run build -w @pi-via-discord/cli",
