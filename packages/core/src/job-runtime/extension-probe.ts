@@ -274,6 +274,10 @@ async function defaultProbeSpawn(opts: {
       env: opts.env,
       cwd: opts.cwd,
       stdio: ["ignore", "pipe", "pipe"],
+      // Don't pop a console window on Windows when the bot is itself
+      // hidden (PM2 / NSSM / service). Probe runs at every workspace
+      // spawn so the flicker would be visible to the operator.
+      windowsHide: true,
     });
     let stdoutBuf = "";
     child.stdout?.on("data", (chunk: Buffer) => {

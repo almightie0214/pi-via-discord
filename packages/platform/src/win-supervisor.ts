@@ -133,7 +133,15 @@ export async function spawnViaWinSupervisor(
   const subprocess = spawn(
     options.supervisorBinary,
     ["--spec-file", specFile, "--control-pipe", pipePath],
-    { stdio: ["pipe", "pipe", "pipe"] },
+    {
+      stdio: ["pipe", "pipe", "pipe"],
+      // The bot is typically run hidden (PM2 with hidden window, NSSM
+      // service, etc.) but Windows attaches a console to any spawned
+      // child that's a console subsystem app. That makes the supervisor
+      // — and the pi child it spawns underneath — pop a transient
+      // command window on every workspace spawn. Suppress.
+      windowsHide: true,
+    },
   );
   const supervisorPid = subprocess.pid;
   dlog(`supervisor spawned pid=${supervisorPid ?? "undefined"}`);

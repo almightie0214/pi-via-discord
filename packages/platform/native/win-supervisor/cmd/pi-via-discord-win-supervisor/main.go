@@ -18,6 +18,7 @@ import (
 	"os/signal"
 	"path/filepath"
 	"sync"
+	"syscall"
 	"time"
 
 	"github.com/anthropics/pi-discord/packages/platform/native/win-supervisor/internal/protocol"
@@ -75,6 +76,16 @@ func run() int {
 	cmd := exec.Command(spec.Command, spec.Args...)
 	cmd.Dir = spec.Cwd
 	cmd.Env = envSlice(spec.Env)
+	// Don't pop a console window for the pi child on Windows. The bot
+	// is typically run hidden (PM2 / NSSM / service), but pi is a
+	// console subsystem app, so Windows would otherwise attach a
+	// fresh console + window each spawn — visible as a transient cmd
+	// flash on every workspace activation. CREATE_NO_WINDOW (0x08000000)
+	// suppresses it without affecting stdio piping.
+	cmd.SysProcAttr = &syscall.SysProcAttr{
+		HideWindow:    true,
+		CreationFlags: 0x08000000, // CREATE_NO_WINDOW
+	}
 	// After child exit, Go's cmd.Wait otherwise waits forever for the
 	// stdin-copy goroutine to finish (it never EOFs because the parent never
 	// closes the supervisor's stdin). WaitDelay forces stdio pipes shut
