@@ -114,8 +114,29 @@ export function createReplyRenderer(opts: CreateReplyRendererOptions): ReplyRend
     }
   }
 
-  function allText(state: ReplyState): string {
-    return state.textSections.map((s) => s.text).join("\n\n");
+  /**
+   * Text for the CURRENT visible target message — i.e. only the
+   * trailing (still-active) section. Previously-finalized sections
+   * already have their own Discord messages and must NOT be re-rendered
+   * into the current target.
+   *
+   * Why this matters: `splitToContinuation` keeps an audit trail of
+   * past sections in `state.textSections` (each marked `finalized`).
+   * If we returned the concatenation of ALL sections, then after a
+   * split the accumulated text would still be >= continuationThreshold
+   * (the pre-split section alone is at or above it), and the very
+   * next delta would re-fire `splitToContinuation`, producing an
+   * infinite loop of identical continuation messages until the job
+   * ends. Observed in production: a single ~3.5 KiB pi response
+   * produced 5 duplicate continuation messages before the renderer
+   * caught up to the actual delta tail.
+   *
+   * The trailing section is always the active one — `splitToContinuation`
+   * appends a fresh empty section after finalizing the previous ones.
+   */
+  function currentSectionText(state: ReplyState): string {
+    const active = state.textSections[state.textSections.length - 1];
+    return active?.text ?? "";
   }
 
   function formatInProgressText(state: ReplyState, accumulated: string): string {
@@ -167,7 +188,7 @@ export function createReplyRenderer(opts: CreateReplyRendererOptions): ReplyRend
     parts.push(
       `▶ ${state.attribution.requestedByMention} · ${nativeTimestamp(state.startedAt, "t")}`,
     );
-    const trimmed = allText(state).trim();
+    const trimmed = currentSectionText(state).trim();
     if (trimmed.length > 0) {
       parts.push("");
       parts.push(trimmed);
@@ -251,7 +272,7 @@ export function createReplyRenderer(opts: CreateReplyRendererOptions): ReplyRend
     if (state === undefined || state.status === "finalized") return;
     if (state.primaryMessageId === null) return;
 
-    const fullText = formatInProgressText(state, allText(state));
+    const fullText = formatInProgressText(state, currentSectionText(state));
 
     if (fullText.length >= coalesce.continuationThreshold) {
       splitToContinuation(state);
@@ -280,7 +301,7 @@ export function createReplyRenderer(opts: CreateReplyRendererOptions): ReplyRend
   }
 
   function splitToContinuation(state: ReplyState): void {
-    const accumulated = allText(state);
+    const accumulated = currentSectionText(state);
     const inProgress = formatInProgressText(state, accumulated);
     const splitAt = findSplitPoint(inProgress, coalesce.continuationThreshold);
     const primaryPart = inProgress.slice(0, splitAt);
@@ -639,7 +660,7 @@ export function createReplyRenderer(opts: CreateReplyRendererOptions): ReplyRend
       const allowedMentions = buildAllowedMentions({
         allowedUsers: [state.attribution.requestedBy],
       });
-      const fullText = formatInProgressText(state, allText(state));
+      const fullText = formatInProgressText(state, currentSectionText(state));
       const row = outbox.enqueue({
         threadId: state.threadId,
         kind: "continuation",
