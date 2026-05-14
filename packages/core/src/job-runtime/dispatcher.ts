@@ -225,12 +225,53 @@ function composePrompt(opts: {
 
 function summarizeToolArgs(_toolName: string, input: unknown): string {
   if (input === undefined || input === null) return "";
-  if (typeof input === "string") return input.slice(0, 200);
-  try {
-    return JSON.stringify(input).slice(0, 200);
-  } catch {
-    return String(input).slice(0, 200);
+  if (typeof input === "string") return clipOneLine(input, 80);
+  if (typeof input !== "object") return clipOneLine(String(input), 80);
+
+  const rec = input as Record<string, unknown>;
+  if (typeof rec.skill === "string") return rec.skill;
+  if (typeof rec.path === "string") return clipPath(rec.path);
+  if (typeof rec.file_path === "string") return clipPath(rec.file_path);
+  if (typeof rec.url === "string") return clipOneLine(rec.url, 80);
+  if (typeof rec.query === "string") return `query: ${clipOneLine(rec.query, 64)}`;
+  if (typeof rec.topic === "string") return clipOneLine(rec.topic, 80);
+  if (typeof rec.language === "string" && typeof rec.code === "string") {
+    return `${rec.language}: ${clipOneLine(rec.code, 60)}`;
   }
+  if (Array.isArray(rec.todos)) return `todos: ${rec.todos.length}`;
+  if (Array.isArray(rec.commands)) return summarizeCommandLabels(rec.commands);
+
+  const pairs = Object.entries(rec)
+    .slice(0, 3)
+    .map(([key, val]) => `${key}: ${summarizeValue(val)}`);
+  return clipOneLine(pairs.join(", "), 80);
+}
+
+function summarizeCommandLabels(commands: unknown[]): string {
+  const labels = commands
+    .map((cmd) => (cmd && typeof cmd === "object" ? (cmd as Record<string, unknown>).label : null))
+    .filter((label): label is string => typeof label === "string");
+  if (labels.length === 0) return `commands: ${commands.length}`;
+  return `commands: ${clipOneLine(labels.slice(0, 2).join(", "), 58)}${labels.length > 2 ? "…" : ""}`;
+}
+
+function summarizeValue(value: unknown): string {
+  if (typeof value === "string") return clipOneLine(value, 32);
+  if (typeof value === "number" || typeof value === "boolean") return String(value);
+  if (Array.isArray(value)) return `${value.length} item(s)`;
+  if (value && typeof value === "object") return "…";
+  return "";
+}
+
+function clipPath(s: string): string {
+  const normalized = s.replace(/\\/g, "/");
+  const parts = normalized.split("/").filter(Boolean);
+  return clipOneLine(parts.length > 2 ? parts.slice(-2).join("/") : normalized, 80);
+}
+
+function clipOneLine(s: string, max: number): string {
+  const oneLine = s.replace(/\s+/g, " ").trim();
+  return oneLine.length <= max ? oneLine : `${oneLine.slice(0, max - 1)}…`;
 }
 
 function summarizeToolResult(ame: Record<string, unknown>): string {

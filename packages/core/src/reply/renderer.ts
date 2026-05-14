@@ -144,14 +144,14 @@ export function createReplyRenderer(opts: CreateReplyRendererOptions): ReplyRend
     parts.push(
       `▶ ${state.attribution.requestedByMention} · ${nativeTimestamp(state.startedAt, "t")}`,
     );
+    if (state.toolTrace.length > 0) {
+      parts.push("");
+      parts.push(renderToolTrace(state.toolTrace));
+    }
     const trimmed = accumulated.trim();
     if (trimmed.length > 0) {
       parts.push("");
       parts.push(trimmed);
-    }
-    if (state.toolTrace.length > 0) {
-      parts.push("");
-      parts.push(renderToolTrace(state.toolTrace));
     }
     if (state.notifications.length > 0) {
       parts.push("");
@@ -188,14 +188,14 @@ export function createReplyRenderer(opts: CreateReplyRendererOptions): ReplyRend
     parts.push(
       `▶ ${state.attribution.requestedByMention} · ${nativeTimestamp(state.startedAt, "t")}`,
     );
+    if (state.toolTrace.length > 0) {
+      parts.push("");
+      parts.push(renderToolTrace(state.toolTrace));
+    }
     const trimmed = currentSectionText(state).trim();
     if (trimmed.length > 0) {
       parts.push("");
       parts.push(trimmed);
-    }
-    if (state.toolTrace.length > 0) {
-      parts.push("");
-      parts.push(renderToolTrace(state.toolTrace));
     }
     if (state.notifications.length > 0) {
       parts.push("");
