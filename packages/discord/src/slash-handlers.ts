@@ -1643,13 +1643,28 @@ const adminSelfUpdate: SlashCommandHandler = async ({ interaction, services }) =
 
   // Schedule the shutdown after the editReply ack flushes through
   // Discord's HTTP layer. 1.5 s is plenty.
+  //
+  // `requestShutdown` (→ boot.shutdown) only winds down internal
+  // services (job dispatcher, SQLite). It does NOT call process.exit
+  // — that's the caller's responsibility. Without an explicit exit,
+  // the Node event loop keeps the process alive on a now-closed DB
+  // and the outbox drain loop spam-logs "database connection is not
+  // open" until something else kills it. We exit unconditionally
+  // after the cleanup attempt: even if shutdown threw, the process is
+  // in an unsalvageable state and letting the supervisor (PM2 / NSSM)
+  // start fresh is strictly better than living on.
   setTimeout(() => {
-    void services.admin.requestShutdown("admin_self_update").catch(() => {
-      // Fallback if the shutdown hook misbehaves: hard exit so the
-      // supervisor still cycles us. Better than living with a stale
-      // process that thinks it's restarting.
+    void (async () => {
+      try {
+        await services.admin.requestShutdown("admin_self_update");
+      } catch (err) {
+        services.logger.warn(
+          { err: shortError(err) },
+          "admin self-update: requestShutdown threw — exiting anyway",
+        );
+      }
       process.exit(0);
-    });
+    })();
   }, 1500);
 };
 
