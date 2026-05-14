@@ -212,6 +212,18 @@ bootstrap이 각 이름을 설치 위치로 resolve해서 모든 pi 자식에 `-
 
 ## 환경 설정
 
+repo에 모든 키가 필수/권장/선택으로 그룹화된 [`.env.example`](./.env.example)
+이 포함돼 있다. 인라인 주석으로 각 키 설명도 적혀있음. 한 번만 복사해서 실제
+값 채우면 된다:
+
+```bash
+cp .env.example .env
+# 그 다음 .env 에 DISCORD_TOKEN, DISCORD_APPLICATION_ID,
+# PI_VIA_DISCORD_OWNER_USER_ID, … 채워넣기
+```
+
+`.env` 는 git-ignored — 값 채운 파일 커밋 금지.
+
 최소 환경변수:
 
 | 변수 | 필수 | 설명 |

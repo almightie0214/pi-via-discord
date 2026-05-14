@@ -228,6 +228,18 @@ automatically.
 
 ## Configure
 
+The repo ships a [`.env.example`](./.env.example) with every supported
+key, grouped into required / recommended / optional sections with
+inline comments. Copy it once and fill in real values:
+
+```bash
+cp .env.example .env
+# then edit .env with your DISCORD_TOKEN, DISCORD_APPLICATION_ID,
+# PI_VIA_DISCORD_OWNER_USER_ID, …
+```
+
+`.env` is git-ignored — never commit a populated copy.
+
 Minimum env vars:
 
 | Variable | Required | Description |
