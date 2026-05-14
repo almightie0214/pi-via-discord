@@ -834,16 +834,30 @@ export function createJobDispatcher(opts: CreateJobDispatcherOptions): JobDispat
             // and are intentionally NOT re-extracted here.
             const msg = eventRecord.message as Record<string, unknown> | undefined;
             appendFinalMessageTextIfMissing(job, msg);
-            // Log full payload at info while this code stabilizes —
-            // makes it easy to diagnose when pi inevitably changes
-            // the shape again. Demote to debug after a week of
-            // stable production runs.
+            // Diagnostic — dump role + content shape so we can
+            // confirm which of the two per-turn message_end events
+            // (user vs assistant in pi 0.74+) is which. Drop after
+            // the role-gate stabilizes.
+            const firstContentType =
+              Array.isArray(msg?.content) && msg.content.length > 0
+                ? (msg.content[0] as Record<string, unknown>)?.type
+                : null;
+            const firstContentTextPreview =
+              Array.isArray(msg?.content) && msg.content.length > 0
+                ? typeof (msg.content[0] as Record<string, unknown>)?.text === "string"
+                  ? ((msg.content[0] as Record<string, unknown>).text as string).slice(0, 80)
+                  : null
+                : null;
             logger.info(
               {
                 jobId: job.jobId,
                 payloadKeys: Object.keys(eventRecord),
+                topRole: typeof eventRecord.role === "string" ? eventRecord.role : null,
+                msgRole: typeof msg?.role === "string" ? msg.role : null,
                 hasMessage: msg !== undefined,
                 contentLen: Array.isArray(msg?.content) ? msg.content.length : null,
+                firstContentType,
+                firstContentTextPreview,
               },
               "message_end processed",
             );
