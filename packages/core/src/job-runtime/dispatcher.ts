@@ -834,6 +834,36 @@ export function createJobDispatcher(opts: CreateJobDispatcherOptions): JobDispat
             // and are intentionally NOT re-extracted here.
             const msg = eventRecord.message as Record<string, unknown> | undefined;
             appendFinalMessageTextIfMissing(job, msg);
+
+            // Surface provider-side model errors (quota, auth, validation,
+            // content filter, …) directly to Discord. Pi delivers these
+            // as `errorMessage` on an otherwise-empty assistant
+            // message_end and emits agent_end normally — so without this
+            // the operator would just see "✅ Done" with no body and
+            // no idea why pi went silent. Show as an inline warning so
+            // it's obvious something went wrong even if the renderer
+            // treats it as the assistant's "text".
+            if (
+              msg !== undefined &&
+              typeof msg.role === "string" &&
+              msg.role === "assistant" &&
+              Array.isArray(msg.content) &&
+              msg.content.length === 0 &&
+              typeof msg.errorMessage === "string" &&
+              msg.errorMessage.length > 0
+            ) {
+              const provider = typeof msg.provider === "string" ? msg.provider : "?";
+              const model = typeof msg.model === "string" ? msg.model : "?";
+              const stopReason = typeof msg.stopReason === "string" ? msg.stopReason : "?";
+              const errPreview =
+                msg.errorMessage.length > 1500
+                  ? `${msg.errorMessage.slice(0, 1500)}\n…(truncated)`
+                  : msg.errorMessage;
+              reply.appendTextDelta(
+                job.jobId,
+                `⚠️ Model error (${provider} · ${model} · stop=${stopReason}):\n\`\`\`\n${errPreview}\n\`\`\``,
+              );
+            }
             // Diagnostic — dump role + content shape so we can
             // confirm which of the two per-turn message_end events
             // (user vs assistant in pi 0.74+) is which. Drop after
