@@ -66,7 +66,7 @@ kill을 통해서도 컨텍스트는 보존된다.
 |---|---|---|
 | [`pi-hermes-memory`](https://www.npmjs.com/package/pi-hermes-memory) | 구조화된 노트 저장소 (태그 달린 key/value) | 워크스페이스 가로지름 (전역) |
 | [`pi-llm-wiki`](https://www.npmjs.com/package/pi-llm-wiki) | 마크다운 위키 페이지 + 링크 | **프로젝트별** |
-| [`graphify`](https://pypi.org/project/graphify/) (pi 스킬) | 코드 그래프 인덱스 (함수, 호출자, 의존성) | **프로젝트별** |
+| [`graphifyy`](https://pypi.org/project/graphifyy/) (pi 스킬 — 설치하면 `graphify` 바이너리로 노출됨) | 코드 그래프 인덱스 (함수, 호출자, 의존성) | **프로젝트별** |
 
 봇은 이렇게 배선한다:
 - **Hermes** 는 `~/.pi-discord/shared/hermes-memory/` 에 쓴다 — 모든 프로젝트
@@ -191,8 +191,9 @@ npm install -g pi-hermes-memory pi-llm-wiki
 pi install npm:pi-hermes-memory
 pi install npm:pi-llm-wiki
 
-# graphify (Python pi 스킬)
-pipx install graphify        # 또는: pip install --user graphify
+# graphify (Python pi 스킬 — PyPI 이름은 y 두 개 짜리 `graphifyy`,
+# 설치되는 실행 파일은 `graphify`)
+uv tool install graphifyy    # 또는: pipx install graphifyy / pip install --user graphifyy
 graphify install --platform pi
 ```
 

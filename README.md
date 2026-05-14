@@ -65,7 +65,7 @@ workspaces and tasks:
 |---|---|---|
 | [`pi-hermes-memory`](https://www.npmjs.com/package/pi-hermes-memory) | Structured note store (key/value with tags) | Cross-workspace (shared) |
 | [`pi-llm-wiki`](https://www.npmjs.com/package/pi-llm-wiki) | Markdown wiki pages with links | **Per project** |
-| [`graphify`](https://pypi.org/project/graphify/) (pi skill) | Code graph index (functions, callers, deps) | **Per project** |
+| [`graphifyy`](https://pypi.org/project/graphifyy/) (pi skill — installs as the `graphify` binary) | Code graph index (functions, callers, deps) | **Per project** |
 
 The bot wires these so:
 - **Hermes** writes to `~/.pi-discord/shared/hermes-memory/` — one global
@@ -192,8 +192,9 @@ npm install -g pi-hermes-memory pi-llm-wiki
 pi install npm:pi-hermes-memory
 pi install npm:pi-llm-wiki
 
-# graphify (Python pi skill)
-pipx install graphify        # or: pip install --user graphify
+# graphify (Python pi skill — PyPI name is `graphifyy` with two y's;
+# the installed binary is `graphify`)
+uv tool install graphifyy    # or: pipx install graphifyy / pip install --user graphifyy
 graphify install --platform pi
 ```
 
