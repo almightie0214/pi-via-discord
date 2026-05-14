@@ -937,10 +937,32 @@ export function createJobDispatcher(opts: CreateJobDispatcherOptions): JobDispat
 
   function appendFinalMessageTextIfMissing(job: ActiveJob, candidate: unknown): void {
     if (jobsWithTextDelta.has(job.jobId)) return;
+    // Per-turn pi 0.74+ emits message_start/end TWICE: once for the user
+    // message it just received, once for the assistant reply. Without
+    // this role gate we'd echo the user's own prompt back into the bot's
+    // visible reply, producing "user said X / bot says X" duplication.
+    // Same risk for system/tool messages if pi ever surfaces those.
+    if (!isAssistantMessage(candidate)) return;
     const text = extractMessageText(candidate);
     if (text.length === 0) return;
     jobsWithTextDelta.add(job.jobId);
     reply.appendTextDelta(job.jobId, text);
+  }
+
+  function isAssistantMessage(candidate: unknown): boolean {
+    if (candidate === null || typeof candidate !== "object") return false;
+    const rec = candidate as Record<string, unknown>;
+    // Most shapes carry role at the top level. Some legacy shapes nest
+    // a `message` object — accept either, but explicitly require the
+    // value to be the string "assistant". Missing-role is treated as
+    // unsafe and skipped: we'd rather show a too-short reply than echo
+    // the user's prompt back to themselves.
+    if (typeof rec.role === "string") return rec.role === "assistant";
+    if (typeof rec.message === "object" && rec.message !== null) {
+      const nested = rec.message as Record<string, unknown>;
+      if (typeof nested.role === "string") return nested.role === "assistant";
+    }
+    return false;
   }
 
   function extractMessageText(candidate: unknown): string {
