@@ -3,6 +3,11 @@ dist/
 coverage/
 *.tsbuildinfo
 
+# Native build artifacts (Go supervisor exe lives outside `dist/` so
+# tsup's pre-build clean doesn't try to unlink the locked file during
+# /admin self-update — see scripts/build-supervisor.mjs comment).
+packages/*/bin/
+
 # OS
 .DS_Store
 Thumbs.db
