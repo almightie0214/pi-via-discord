@@ -341,26 +341,28 @@ export function createReplyRenderer(opts: CreateReplyRendererOptions): ReplyRend
     }
 
     const continuationText = stripInProgressFooter(continuationPart);
-    if (continuationText.length > 0) {
-      const continuationRow = outbox.enqueue({
-        threadId: state.threadId,
-        kind: "continuation",
-        refId: state.jobId,
-        payload: {
-          refKind: "send_continuation",
-          jobId: state.jobId,
-          text: applyRedaction(continuationText),
-          attribution: state.attribution,
-          allowedMentions,
-        },
-      });
-      attachSentCallback(state, continuationRow.id, "continuation");
-    } else {
+    if (continuationText.length === 0) {
       logger.warn(
         { jobId: state.jobId },
         "continuation split produced no text; staying on current message",
       );
+      state.lastEditAt = Date.now();
+      return;
     }
+
+    const continuationRow = outbox.enqueue({
+      threadId: state.threadId,
+      kind: "continuation",
+      refId: state.jobId,
+      payload: {
+        refKind: "send_continuation",
+        jobId: state.jobId,
+        text: applyRedaction(continuationText),
+        attribution: state.attribution,
+        allowedMentions,
+      },
+    });
+    attachSentCallback(state, continuationRow.id, "continuation");
 
     for (const section of state.textSections) {
       section.finalized = true;
@@ -370,6 +372,11 @@ export function createReplyRenderer(opts: CreateReplyRendererOptions): ReplyRend
       text: continuationText,
       finalized: false,
     });
+    // Avoid editing the old primary while the continuation send is still
+    // pending. The sent callback above installs the new message id as the
+    // edit target; until then, coalesced flushes should skip rather than
+    // overwrite the previous bubble with continuation-tail text.
+    state.primaryMessageId = null;
     state.lastEditAt = Date.now();
     metrics.counter("reply.continuation_total", {}).inc();
   }
