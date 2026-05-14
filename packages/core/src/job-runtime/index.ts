@@ -83,6 +83,12 @@ export {
 } from "./dispatcher.js";
 
 export {
+  createWorkspacePiPool,
+  type WorkspacePiPool,
+  type WorkspaceProcessSnapshot,
+} from "./pi-workspace-pool.js";
+
+export {
   createControlBus,
   type ControlBus,
   type CreateControlBusOptions,

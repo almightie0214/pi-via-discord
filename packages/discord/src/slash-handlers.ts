@@ -10,6 +10,7 @@ import type {
   JobDispatcher,
   PairingService,
   ProjectService,
+  WorkspacePiPool,
   WorkspaceService,
 } from "@pi-via-discord/core";
 import type { GitService } from "@pi-via-discord/git";
@@ -50,6 +51,23 @@ export interface SlashCommandServices {
    */
   readonly safePath: SafePathRepo;
   readonly paths: BotPathInfo;
+  /**
+   * Owner-only maintenance hooks for `/admin pi-update` and
+   * `/admin self-update`. Wired from bootstrap so the handler can
+   * inspect the workspace pool, refresh the pi auth/skill mirror
+   * after `pi update`, and request a graceful bot shutdown that the
+   * external supervisor (PM2 / NSSM / systemd) brings back.
+   */
+  readonly admin: {
+    /** Live pi-child pool — `listAll()`, `markRecycleAfterCurrent()`, `evict()`. */
+    readonly piPool: WorkspacePiPool;
+    /** Recopy `~/.pi/agent/{auth,settings,skills,prompt-templates}` into the child HOME. Called after `pi update` so new spawns see the freshly-installed versions. */
+    refreshPiMirror(): Promise<{ copiedItems: string[]; warnings: string[] }>;
+    /** Absolute path to the bot's git checkout — used as cwd for `git pull` / `npm run build`. */
+    readonly repoDir: string;
+    /** Trigger the bot's normal graceful-shutdown path so the supervisor restarts it. Returns once shutdown is initiated. */
+    requestShutdown(reason: string): Promise<void>;
+  };
 }
 
 export interface SlashCommandContext {
@@ -1189,6 +1207,198 @@ const pwdCommand: SlashCommandHandler = async ({ interaction, services }) => {
   await interaction.editReply(lines.join("\n"));
 };
 
+// ─── /admin (owner-only maintenance) ──────────────────────────────────────
+
+/**
+ * Spawn a command, collect stdout/stderr, resolve with exit info. On
+ * Windows we set `shell: true` so npm/git/pi (typically distributed as
+ * .cmd shims) resolve without explicit paths. Streaming output back to
+ * Discord per-chunk isn't worth the complexity for one-shot admin
+ * actions — we just post the tail at the end.
+ */
+async function spawnCapture(
+  cmd: string,
+  args: readonly string[],
+  opts: { cwd?: string; timeoutMs?: number } = {},
+): Promise<{ code: number; stdout: string; stderr: string; err?: string }> {
+  const { spawn } = await import("node:child_process");
+  return new Promise((resolve) => {
+    let stdout = "";
+    let stderr = "";
+    let timedOut = false;
+    const proc = spawn(cmd, [...args], {
+      ...(opts.cwd !== undefined ? { cwd: opts.cwd } : {}),
+      shell: process.platform === "win32",
+    });
+    const timer =
+      opts.timeoutMs !== undefined
+        ? setTimeout(() => {
+            timedOut = true;
+            try {
+              proc.kill("SIGTERM");
+            } catch {
+              /* ignore */
+            }
+          }, opts.timeoutMs)
+        : null;
+    proc.stdout?.on("data", (c: Buffer) => {
+      stdout += c.toString("utf8");
+    });
+    proc.stderr?.on("data", (c: Buffer) => {
+      stderr += c.toString("utf8");
+    });
+    proc.on("error", (err) => {
+      if (timer !== null) clearTimeout(timer);
+      resolve({ code: 1, stdout, stderr, err: err.message });
+    });
+    proc.on("close", (code) => {
+      if (timer !== null) clearTimeout(timer);
+      resolve({
+        code: code ?? 1,
+        stdout,
+        stderr,
+        ...(timedOut ? { err: "timed out" } : {}),
+      });
+    });
+  });
+}
+
+/** Tail of a stream for embedding in a Discord reply (the last ~1500 chars). */
+function tailForDiscord(s: string, maxChars = 1500): string {
+  const trimmed = s.trim();
+  if (trimmed.length <= maxChars) return trimmed;
+  return `…(${trimmed.length - maxChars} chars elided)…\n${trimmed.slice(-maxChars)}`;
+}
+
+async function requireOwner(
+  interaction: ChatInputCommandInteraction,
+  services: SlashCommandServices,
+): Promise<boolean> {
+  const authz = services.pairing.authorize(interaction.user.id, interaction.guildId);
+  if (authz.role !== "owner") {
+    await interaction.editReply("Owner only.");
+    return false;
+  }
+  return true;
+}
+
+const adminPiUpdate: SlashCommandHandler = async ({ interaction, services }) => {
+  if (!(await requireOwner(interaction, services))) return;
+  const force = interaction.options.getBoolean("force") ?? false;
+
+  await interaction.editReply("📥 Running `pi update`…");
+
+  const run = await spawnCapture("pi", ["update"], { timeoutMs: 5 * 60_000 });
+  if (run.code !== 0) {
+    const detail = tailForDiscord(run.stderr || run.stdout || run.err || "(no output)");
+    await interaction.editReply(`❌ \`pi update\` failed (exit ${run.code}):\n\`\`\`\n${detail}\n\`\`\``);
+    return;
+  }
+
+  // pi update done. Refresh the child-HOME mirror so the next pi
+  // spawn sees the new auth.json#packages, skill bundles, etc.
+  let mirrorWarnings: string[] = [];
+  try {
+    const r = await services.admin.refreshPiMirror();
+    mirrorWarnings = r.warnings;
+  } catch (err) {
+    await interaction.editReply(
+      `⚠️ pi updated, but mirror refresh failed: ${shortError(err)}\n` +
+        "Existing pi children still on old version; restart the bot (\`/admin self-update\`) to recover.",
+    );
+    return;
+  }
+
+  // Recycle pool: idle → evict immediately; active → mark for
+  // recycle after current job (unless `force:true`, then evict now
+  // and the active job cancels with it).
+  const all = services.admin.piPool.listAll();
+  let recycledNow = 0;
+  let queued = 0;
+  for (const snap of all) {
+    if (!snap.hasActiveJob || force) {
+      try {
+        await services.admin.piPool.evict(
+          snap.workspaceId,
+          force && snap.hasActiveJob ? "pi_update_force" : "pi_update_idle",
+        );
+        recycledNow++;
+      } catch (err) {
+        services.logger.warn(
+          { err: shortError(err), workspaceId: snap.workspaceId },
+          "admin.pi-update: evict failed for idle pi",
+        );
+      }
+    } else {
+      services.admin.piPool.markRecycleAfterCurrent(snap.workspaceId);
+      queued++;
+    }
+  }
+
+  const lines: string[] = [
+    `✅ \`pi update\` completed (exit 0).`,
+    `Pi children: ${recycledNow} recycled immediately, ${queued} queued for recycle after current job.`,
+  ];
+  if (queued > 0 && !force) {
+    lines.push(
+      `_Active conversations keep their current pi binary until their next message after the in-flight job finishes._`,
+    );
+  }
+  if (mirrorWarnings.length > 0) {
+    lines.push(`⚠️ Mirror refresh warnings: ${mirrorWarnings.slice(0, 3).join("; ")}`);
+  }
+  await interaction.editReply(lines.join("\n"));
+};
+
+const adminSelfUpdate: SlashCommandHandler = async ({ interaction, services }) => {
+  if (!(await requireOwner(interaction, services))) return;
+
+  const cwd = services.admin.repoDir;
+
+  await interaction.editReply("📥 `git pull`…");
+  const pull = await spawnCapture("git", ["pull", "--ff-only"], {
+    cwd,
+    timeoutMs: 60_000,
+  });
+  if (pull.code !== 0) {
+    const detail = tailForDiscord(pull.stderr || pull.stdout || pull.err || "(no output)");
+    await interaction.editReply(`❌ \`git pull\` failed (exit ${pull.code}):\n\`\`\`\n${detail}\n\`\`\``);
+    return;
+  }
+  if (pull.stdout.includes("Already up to date")) {
+    await interaction.editReply("✅ Already up to date — nothing to build, no restart.");
+    return;
+  }
+
+  await interaction.editReply("🔨 `npm run build`…");
+  const build = await spawnCapture("npm", ["run", "build"], {
+    cwd,
+    timeoutMs: 5 * 60_000,
+  });
+  if (build.code !== 0) {
+    const detail = tailForDiscord(build.stderr || build.stdout || build.err || "(no output)");
+    await interaction.editReply(
+      `❌ \`npm run build\` failed (exit ${build.code}). Bot NOT restarted (old code still running):\n\`\`\`\n${detail}\n\`\`\``,
+    );
+    return;
+  }
+
+  await interaction.editReply(
+    "♻️ Pulled + built successfully. Restarting in ~3 s (supervisor will bring me back; reconnect to Discord takes another ~5 s).",
+  );
+
+  // Schedule the shutdown after the editReply ack flushes through
+  // Discord's HTTP layer. 1.5 s is plenty.
+  setTimeout(() => {
+    void services.admin.requestShutdown("admin_self_update").catch(() => {
+      // Fallback if the shutdown hook misbehaves: hard exit so the
+      // supervisor still cycles us. Better than living with a stale
+      // process that thinks it's restarting.
+      process.exit(0);
+    });
+  }, 1500);
+};
+
 // ─── handler registry ─────────────────────────────────────────────────────
 
 export function createHandlerRegistry(): Record<string, SlashCommandHandler> {
@@ -1244,6 +1454,9 @@ export function createHandlerRegistry(): Record<string, SlashCommandHandler> {
     "safe-path.add": safePathAdd,
     "safe-path.remove": safePathRemove,
     "safe-path.list": safePathList,
+
+    "admin.pi-update": adminPiUpdate,
+    "admin.self-update": adminSelfUpdate,
 
     pwd: pwdCommand,
     logs: logsCommand,

@@ -97,6 +97,14 @@ export interface JobDispatcher {
     params?: Record<string, unknown>;
     timeoutMs?: number;
   }): Promise<unknown>;
+  /**
+   * The underlying workspace pi pool. Exposed so owner-only admin
+   * slash commands (`/admin pi-update`) can list live pi children,
+   * mark some for recycle-after-current-job, and force-evict others.
+   * Most callers should NOT touch this — use the higher-level
+   * dispatcher methods instead.
+   */
+  readonly piPool: WorkspacePiPool;
 }
 
 export interface CreateJobDispatcherOptions {
@@ -1285,5 +1293,6 @@ export function createJobDispatcher(opts: CreateJobDispatcherOptions): JobDispat
     getActiveJob,
     shutdown,
     callPiRpc,
+    piPool,
   };
 }
