@@ -125,7 +125,7 @@ pi 세션은 `~/.pi-discord/pi-sessions/<workspaceId>/` 의 JSONL 파일들이�
 
 ## 사전 요구사항
 
-- **Node.js** `>=20.18.0 <23` (nvm 사용 권장: `nvm install`)
+- **Node.js** `>=20.18.0 <25` (LTS 20 / 22 / 24; nvm 사용 권장: `nvm install`)
 - **npm** `>=10 <12` (Node 20에 번들)
 - **git** `>=2.30` — 봇이 repo에서 worktree를 만든다
 - **pi 코딩 에이전트** `>=0.74.0` (RPC 모드 필수) — 설치 방법은 자유. 봇의

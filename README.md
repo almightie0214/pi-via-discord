@@ -129,7 +129,7 @@ The bot exposes the tree via slash commands:
 
 ## Prerequisites
 
-- **Node.js** `>=20.18.0 <23` (use nvm: `nvm install`)
+- **Node.js** `>=20.18.0 <25` (LTS 20 / 22 / 24; use nvm: `nvm install`)
 - **npm** `>=10 <12` (bundled with Node 20)
 - **git** `>=2.30` — the bot creates worktrees off your repo
 - **pi coding agent** `>=0.74.0` (RPC mode is required) — installed any way
