@@ -815,8 +815,65 @@ export function createJobDispatcher(opts: CreateJobDispatcherOptions): JobDispat
             // We capture the id via `get_state` RPC at acquire time
             // instead — see the call right after pool.acquire.
             break;
+          // Pi 0.74+ lifecycle bracket events. Pure markers — no
+          // content delta carried — but we want to log them at info
+          // so they're visible to the operator. The actual assistant
+          // text rides on `message_end` (or message_update.text_delta
+          // when streaming is enabled in the older modes).
+          case "turn_start":
+          case "turn_end":
+          case "message_start":
+            break;
+          case "message_end": {
+            // Pi 0.74+ delivers the assistant's full message (text +
+            // tool calls + tool results) as a single `message_end`
+            // event after the model finishes generating. Shape mirrors
+            // the session JSONL records:
+            //   { type: "message_end",
+            //     message: { role: "assistant",
+            //                content: [{type:"text", text:"..."}, ...] } }
+            // We extract text parts and feed them through
+            // `appendTextDelta` so the renderer's normal flow (coalesce
+            // → flush → discord edit) picks them up. Tool-call parts
+            // arrive separately via `tool_execution_*` top-level events
+            // and are intentionally NOT re-extracted here.
+            const msg = eventRecord.message as Record<string, unknown> | undefined;
+            if (
+              msg !== undefined &&
+              msg.role === "assistant" &&
+              Array.isArray(msg.content)
+            ) {
+              for (const part of msg.content as Array<Record<string, unknown>>) {
+                if (
+                  part !== null &&
+                  typeof part === "object" &&
+                  part.type === "text" &&
+                  typeof part.text === "string"
+                ) {
+                  reply.appendTextDelta(job.jobId, part.text);
+                }
+              }
+            }
+            // Log full payload at info while this code stabilizes —
+            // makes it easy to diagnose when pi inevitably changes
+            // the shape again. Demote to debug after a week of
+            // stable production runs.
+            logger.info(
+              {
+                jobId: job.jobId,
+                payloadKeys: Object.keys(eventRecord),
+                hasMessage: msg !== undefined,
+                contentLen: Array.isArray(msg?.content) ? msg.content.length : null,
+              },
+              "message_end processed",
+            );
+            break;
+          }
           default:
-            logger.debug({ eventType: event.type, jobId: job.jobId }, "unhandled rpc event");
+            logger.warn(
+              { eventType: event.type, jobId: job.jobId, payloadKeys: Object.keys(eventRecord) },
+              "unhandled rpc event (escalated to warn to surface future pi event renames)",
+            );
         }
       },
       onUiRequest: (req: RpcExtensionUiRequest) => {
