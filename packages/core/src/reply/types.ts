@@ -76,6 +76,19 @@ export interface ReplyState {
    * directly under the approval in chat (no upward scrolling).
    */
   forceContinueOnNextDelta: boolean;
+  /**
+   * Resolves the first time `attachSentCallback` reports the
+   * `primary_initial` (or `continuation`) message has been delivered
+   * to Discord — i.e. the first time we have a message id we can
+   * edit. `finalize()` awaits this (with a small timeout) so it
+   * doesn't fall through to `send_final_new` when the bot is faster
+   * than Discord's send round-trip. The race is real for short
+   * exchanges where `appendTextDelta` → `agent_end` → `finalize` all
+   * fire before the initial message's HTTP ACK comes back.
+   * Created in `begin()`, never replaced.
+   */
+  readonly primaryReady: Promise<void>;
+  signalPrimaryReady(): void;
 }
 
 export interface ContinuationLink {
