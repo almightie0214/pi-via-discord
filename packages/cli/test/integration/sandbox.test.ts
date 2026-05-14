@@ -26,7 +26,7 @@
 import { mkdtemp, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import path from "node:path";
-import type { Config } from "@pi-discord/config";
+import type { Config } from "@pi-via-discord/config";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import { bootstrap } from "../../src/bootstrap.js";
 
@@ -129,7 +129,7 @@ describe("M12 P7 — Discord sandbox smoke test", () => {
   let home: string;
 
   beforeEach(async () => {
-    home = await mkdtemp(path.join(tmpdir(), "pi-discord-sandbox-"));
+    home = await mkdtemp(path.join(tmpdir(), "pi-via-discord-sandbox-"));
   });
 
   afterEach(async () => {
@@ -195,7 +195,7 @@ describe("M12 P7 — Discord sandbox smoke test", () => {
       expect(typeof boot.services.git.detectRepository).toBe("function");
       expect(typeof boot.services.worktree.create).toBe("function");
       // policy extension path is bundled (M12 P4)
-      expect(boot.policyExtensionPath).toMatch(/pi-discord-policy\.ts$/);
+      expect(boot.policyExtensionPath).toMatch(/pi-via-discord-policy\.ts$/);
       expect(boot.policyExtensionPath).not.toContain("deferred");
     } finally {
       await boot.shutdown("scenario end");

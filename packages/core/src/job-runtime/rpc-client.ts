@@ -1,8 +1,8 @@
 // docs/07-job-runtime-spec.md §4.3 and §4.4.
 
 import { EventEmitter } from "node:events";
-import type { Logger } from "@pi-discord/observability";
-import type { ExitInfo, ManagedChild, PlatformAdapter, ProcessHandle } from "@pi-discord/platform";
+import type { Logger } from "@pi-via-discord/observability";
+import type { ExitInfo, ManagedChild, PlatformAdapter, ProcessHandle } from "@pi-via-discord/platform";
 import { ulid } from "ulid";
 import {
   PiChildCrashed,
@@ -383,7 +383,7 @@ export async function createPiRpcClient(opts: CreatePiRpcClientOptions): Promise
       env: spawnOptions.env,
       stdio: { stdin: "pipe", stdout: "pipe", stderr: "pipe" },
       detach: true,
-      jobName: `pi-discord-${opts.jobId}`,
+      jobName: `pi-via-discord-${opts.jobId}`,
     });
   } catch (err) {
     throw new PiChildSpawnFailed(

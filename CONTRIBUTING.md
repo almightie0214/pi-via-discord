@@ -14,9 +14,9 @@ Typo fixes, file path corrections, and refactoring that does not change observab
 
 - TypeScript strict mode, ESM only, `.js` extensions in source imports.
 - `npm run check` (Biome) and `npm run typecheck` (tsc project references) must pass.
-- No `console.*` calls outside CLI boundaries; use `@pi-discord/observability` logger.
+- No `console.*` calls outside CLI boundaries; use `@pi-via-discord/observability` logger.
 - No `any`; use `unknown` + narrowing.
-- Error classes must extend the hierarchy from `@pi-discord/types`.
+- Error classes must extend the hierarchy from `@pi-via-discord/types`.
 
 ## Tests
 
@@ -34,7 +34,7 @@ Typo fixes, file path corrections, and refactoring that does not change observab
 
 ```bash
 git clone <repo>
-cd pi-discord
+cd pi-via-discord
 npm install
 npm run build          # workspace build via tsup project chain
 npm test               # vitest across all packages
@@ -48,7 +48,7 @@ To run the locally built bot directly without `npm link`:
 
 ```bash
 DISCORD_TOKEN=... DISCORD_APPLICATION_ID=... \
-  node packages/cli/dist/bin/pi-discord.js start
+  node packages/cli/dist/bin/pi-via-discord.js start
 ```
 
 For end users, see [README.md](./README.md) for install and configuration.

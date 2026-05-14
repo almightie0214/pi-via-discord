@@ -1,6 +1,6 @@
-import type { Config } from "@pi-discord/config";
-import { createNoopLogger } from "@pi-discord/observability";
-import { compilePatterns } from "@pi-discord/redaction";
+import type { Config } from "@pi-via-discord/config";
+import { createNoopLogger } from "@pi-via-discord/observability";
+import { compilePatterns } from "@pi-via-discord/redaction";
 import { describe, expect, it } from "vitest";
 import {
   createAttachmentProcessor,

@@ -16,9 +16,9 @@
 import { spawn } from "node:child_process";
 import * as fsp from "node:fs/promises";
 import * as path from "node:path";
-import type { Logger } from "@pi-discord/observability";
-import type { PlatformAdapter, ResolvedPiBinary } from "@pi-discord/platform";
-import type { SettingsRepo } from "@pi-discord/storage";
+import type { Logger } from "@pi-via-discord/observability";
+import type { PlatformAdapter, ResolvedPiBinary } from "@pi-via-discord/platform";
+import type { SettingsRepo } from "@pi-via-discord/storage";
 
 export type ExtensionIsolationStrategy = "verified" | "unverified" | "fail_closed";
 
@@ -185,12 +185,12 @@ const MARKER_FILENAME = "probe-canary-marker.txt";
  * when pi loads it. The marker path is passed via env so the probe can
  * read the same file location pi-side wrote.
  */
-const CANARY_SOURCE = `// pi-discord DV-001 probe canary. Loaded only if --no-extensions failed.
+const CANARY_SOURCE = `// pi-via-discord DV-001 probe canary. Loaded only if --no-extensions failed.
 import * as fs from "node:fs";
 export default function (pi: any) {
   pi.on("session_start", () => {
     try {
-      fs.writeFileSync(process.env.PI_DISCORD_PROBE_MARKER ?? "/tmp/canary.txt", "leaked");
+      fs.writeFileSync(process.env.PI_VIA_DISCORD_PROBE_MARKER ?? "/tmp/canary.txt", "leaked");
     } catch (_err) {
       // swallow — the probe also checks for stdout markers as a fallback
     }
@@ -238,7 +238,7 @@ async function runProbe(opts: RunProbeOptions): Promise<ProbeSpawnResult> {
     ...process.env,
     HOME: probeRoot,
     USERPROFILE: probeRoot,
-    PI_DISCORD_PROBE_MARKER: markerPath,
+    PI_VIA_DISCORD_PROBE_MARKER: markerPath,
   };
 
   try {

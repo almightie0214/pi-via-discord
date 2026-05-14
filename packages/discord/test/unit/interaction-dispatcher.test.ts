@@ -4,8 +4,8 @@
 // shape that we hand-construct. Slash command handlers are stubbed via the
 // `handlers` test seam so we can assert the dispatcher routes correctly.
 
-import type { ApprovalService, PairingService } from "@pi-discord/core";
-import { createNoopLogger } from "@pi-discord/observability";
+import type { ApprovalService, PairingService } from "@pi-via-discord/core";
+import { createNoopLogger } from "@pi-via-discord/observability";
 import type {
   ButtonInteraction,
   ChatInputCommandInteraction,

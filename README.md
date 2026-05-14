@@ -1,4 +1,4 @@
-# pi-discord
+# pi-via-discord
 
 *Read this in [한국어](./README.ko.md).*
 
@@ -17,7 +17,7 @@ to one Discord user until that user explicitly adds collaborators.
   (`pi-hermes-memory`, `@zosmaai/pi-llm-wiki`, `graphifyy`) wire up a structured
   note store, a self-maintaining markdown wiki (with auto-recall at every
   turn and immutable source capture), and a per-project code-graph index
-  under `~/.pi-discord/shared/`. Junctions inside each worktree make them
+  under `~/.pi-via-discord/shared/`. Junctions inside each worktree make them
   feel native to pi.
 - **Per-task git worktree** — every thread gets its own branch + worktree off
   the project's main branch, so parallel tasks never step on each other.
@@ -69,15 +69,15 @@ workspaces and tasks:
 | [`graphifyy`](https://pypi.org/project/graphifyy/) (pi skill — installs as the `graphify` binary) | Code graph index (functions, callers, deps) | **Per project** |
 
 The bot wires these so:
-- **Hermes** writes to `~/.pi-discord/shared/hermes-memory/` — one global
+- **Hermes** writes to `~/.pi-via-discord/shared/hermes-memory/` — one global
   store across all your projects.
-- **Wiki** writes its vault to `~/.pi-discord/shared/wiki/<projectId>/.llm-wiki/`
+- **Wiki** writes its vault to `~/.pi-via-discord/shared/wiki/<projectId>/.llm-wiki/`
   — `@zosmaai/pi-llm-wiki` packs the entire vault (config, templates,
   source packets, wiki pages, generated metadata) inside a single
   `.llm-wiki/` directory. Pages are scoped to the project they were
   created in; a "Bot Memory Stack" page made in project A is not visible
   from project B.
-- **Graphify** writes to `~/.pi-discord/shared/graphify-out/<projectId>/` —
+- **Graphify** writes to `~/.pi-via-discord/shared/graphify-out/<projectId>/` —
   same per-project namespacing.
 
 Inside each worktree the bot creates two filesystem junctions
@@ -91,7 +91,7 @@ below.
 ### Approval model
 
 Every tool the pi LLM tries runs through a `tool_call` hook in
-`pi-discord-policy.ts`. The hook classifies the action:
+`pi-via-discord-policy.ts`. The hook classifies the action:
 
 - **Low risk** (read-only: `read`, `git_status`, `git_diff`, wiki `_search`,
   …) — auto-approved.
@@ -111,7 +111,7 @@ not 200 times.
 
 ### Session branching
 
-Pi sessions are JSONL files at `~/.pi-discord/pi-sessions/<workspaceId>/`.
+Pi sessions are JSONL files at `~/.pi-via-discord/pi-sessions/<workspaceId>/`.
 The bot exposes the tree via slash commands:
 
 - `/pi tree` — list sessions for this workspace with their ids, first user
@@ -142,7 +142,7 @@ The bot exposes the tree via slash commands:
   npm install -g @earendil-works/pi-coding-agent
   ```
   Confirm with `pi --version` from the same shell that will run
-  `pi-discord start`.
+  `pi-via-discord start`.
 - **A Discord application + bot user** — see [Create the Discord app](#create-the-discord-app).
 
 Verified on **Windows 11** and **POSIX (Linux / macOS)**. On Windows the bot
@@ -169,16 +169,16 @@ bash tool works without WSL).
 5. Open the generated URL and invite the bot to your server.
 6. From **General Information**, copy the **Application ID**.
 
-## Install pi-discord
+## Install pi-via-discord
 
 ```bash
-git clone https://github.com/almightie0214/pi-by-discord.git
-cd pi-by-discord
+git clone https://github.com/almightie0214/pi-via-discord.git
+cd pi-via-discord
 npm install
 npm run build
 ```
 
-For a global `pi-discord` binary on `PATH`:
+For a global `pi-via-discord` binary on `PATH`:
 
 ```bash
 cd packages/cli
@@ -210,8 +210,8 @@ override for absolute-path opt-in cases — most operators don't need it.
 
 ```bash
 # .env (optional — only when you want explicit, settings.json-bypassing opt-in)
-PI_DISCORD_USER_EXTENSIONS=pi-hermes-memory,@zosmaai/pi-llm-wiki
-PI_DISCORD_USER_SKILLS=graphify
+PI_VIA_DISCORD_USER_EXTENSIONS=pi-hermes-memory,@zosmaai/pi-llm-wiki
+PI_VIA_DISCORD_USER_SKILLS=graphify
 ```
 
 First-time vault init: ask pi in any task thread, e.g. "initialize an
@@ -234,22 +234,22 @@ Minimum env vars:
 |---|---|---|
 | `DISCORD_TOKEN` | yes | Bot token from the Developer Portal. |
 | `DISCORD_APPLICATION_ID` | yes | Application snowflake (17-20 digits). |
-| `PI_DISCORD_HOME` | recommended | Where SQLite, worktrees, sessions, and shared memory live. Default `~/.pi-discord`. |
-| `PI_DISCORD_OWNER_USER_ID` | optional | Your Discord user snowflake. If set, the bot auto-pairs on first start. |
+| `PI_VIA_DISCORD_HOME` | recommended | Where SQLite, worktrees, sessions, and shared memory live. Default `~/.pi-via-discord`. |
+| `PI_VIA_DISCORD_OWNER_USER_ID` | optional | Your Discord user snowflake. If set, the bot auto-pairs on first start. |
 
 Optional fine-tuning:
 
 | Variable | Description |
 |---|---|
 | `PI_COMMAND` | Absolute path to the `pi` binary. Default: search `PATH` then npm-global. |
-| `PI_DISCORD_USER_EXTENSIONS` | CSV of pi extension package names to load (memory stack). |
-| `PI_DISCORD_USER_SKILLS` | CSV of pi skill names to load (e.g., `graphify`). |
-| `PI_DISCORD_PROVIDER_ENV_ALLOW` | CSV of provider env keys (e.g., `OPENAI_API_KEY`) to pass to pi children. Default: stripped. |
-| `PI_DISCORD_CHILD_ENV_EXTRA_ALLOW` | CSV of additional env keys passed to pi children. |
-| `PI_DISCORD_PROTECTED_BRANCHES` | Comma-separated branch names protected from push/force-push (default: `main,master`). |
-| `PI_DISCORD_LOG_LEVEL` | `trace` / `debug` / `info` (default) / `warn` / `error` / `fatal`. |
-| `PI_DISCORD_LOG_QUIET` | `1` / `true` — suppress stdout (file still gets logs). |
-| `PI_DISCORD_LOG_RAW` | `1` / `true` — raw JSON on stdout (default: pretty one-line format). |
+| `PI_VIA_DISCORD_USER_EXTENSIONS` | CSV of pi extension package names to load (memory stack). |
+| `PI_VIA_DISCORD_USER_SKILLS` | CSV of pi skill names to load (e.g., `graphify`). |
+| `PI_VIA_DISCORD_PROVIDER_ENV_ALLOW` | CSV of provider env keys (e.g., `OPENAI_API_KEY`) to pass to pi children. Default: stripped. |
+| `PI_VIA_DISCORD_CHILD_ENV_EXTRA_ALLOW` | CSV of additional env keys passed to pi children. |
+| `PI_VIA_DISCORD_PROTECTED_BRANCHES` | Comma-separated branch names protected from push/force-push (default: `main,master`). |
+| `PI_VIA_DISCORD_LOG_LEVEL` | `trace` / `debug` / `info` (default) / `warn` / `error` / `fatal`. |
+| `PI_VIA_DISCORD_LOG_QUIET` | `1` / `true` — suppress stdout (file still gets logs). |
+| `PI_VIA_DISCORD_LOG_RAW` | `1` / `true` — raw JSON on stdout (default: pretty one-line format). |
 
 Settings without env-var shortcuts (edit a JSON/yaml config file or accept
 defaults): `runtime.piIdleKillMs` (4 h), `platform.mode`
@@ -262,43 +262,43 @@ Example `.env`:
 ```env
 DISCORD_TOKEN=MTAxxxxxxxxxxxxxxxxxxxxx.GxxxxXxx
 DISCORD_APPLICATION_ID=111111111111111111
-PI_DISCORD_HOME=/home/me/.pi-discord
-PI_DISCORD_OWNER_USER_ID=999999999999999999
-PI_DISCORD_USER_EXTENSIONS=pi-hermes-memory,@zosmaai/pi-llm-wiki
-PI_DISCORD_USER_SKILLS=graphify
+PI_VIA_DISCORD_HOME=/home/me/.pi-via-discord
+PI_VIA_DISCORD_OWNER_USER_ID=999999999999999999
+PI_VIA_DISCORD_USER_EXTENSIONS=pi-hermes-memory,@zosmaai/pi-llm-wiki
+PI_VIA_DISCORD_USER_SKILLS=graphify
 ```
 
 ## First-time setup
 
 ```bash
-pi-discord start
+pi-via-discord start
 ```
 
 You should see:
 
 ```
-pi-discord start: configuration validated
-  paths.home:            /home/me/.pi-discord
+pi-via-discord start: configuration validated
+  paths.home:            /home/me/.pi-via-discord
   discord.applicationId: 111111111111111111
-pi-discord ready=true.
+pi-via-discord ready=true.
 ```
 
-**If `PI_DISCORD_OWNER_USER_ID` is not set:**
+**If `PI_VIA_DISCORD_OWNER_USER_ID` is not set:**
 
 ```
-pi-discord ready=false — pairing wait mode. Owner must run /pair from DM.
+pi-via-discord ready=false — pairing wait mode. Owner must run /pair from DM.
 ```
 
 Pair via DM:
 ```bash
-pi-discord status      # prints a fresh 6-character code
+pi-via-discord status      # prints a fresh 6-character code
 ```
 DM the bot `/pair <code>` from Discord. The bot returns
 `Paired as owner (<your-id>)` and is immediately ready.
 
 Or from the CLI directly (no Discord round-trip):
 ```bash
-pi-discord set-owner --user-id <your-discord-user-snowflake>
+pi-via-discord set-owner --user-id <your-discord-user-snowflake>
 ```
 
 To get your Discord user ID: **Settings → Advanced → Developer Mode → ON**,
@@ -318,7 +318,7 @@ Options:
 - `skip-validation:true` — for local-only repos with no remote.
 - `create:true` — create the directory if missing. Combined with a bare name
   (no `/`, no `\`, no drive letter), the bot places the new repo under
-  `<PI_DISCORD_HOME>/workspaces/<name>/`, `git init`s it, and auto-registers
+  `<PI_VIA_DISCORD_HOME>/workspaces/<name>/`, `git init`s it, and auto-registers
   the path as a safe zone. Great for ad-hoc projects:
 
   ```
@@ -410,30 +410,30 @@ project share the allowlist.
 ## Operator CLI reference
 
 ```
-pi-discord start                                       Run the bot.
+pi-via-discord start                                       Run the bot.
 
-pi-discord set-owner --user-id <id> [--force]          Pair (or re-pair).
-pi-discord reset-pair --confirm                        Clear owner, keep guilds + collaborators.
-pi-discord hard-reset --confirm                        Clear EVERYTHING.
+pi-via-discord set-owner --user-id <id> [--force]          Pair (or re-pair).
+pi-via-discord reset-pair --confirm                        Clear owner, keep guilds + collaborators.
+pi-via-discord hard-reset --confirm                        Clear EVERYTHING.
 
-pi-discord allow-guild --guild-id <id>                 Add guild to whitelist.
-pi-discord revoke-guild --guild-id <id>                Remove guild from whitelist.
-pi-discord list-guilds                                 Print guild whitelist.
+pi-via-discord allow-guild --guild-id <id>                 Add guild to whitelist.
+pi-via-discord revoke-guild --guild-id <id>                Remove guild from whitelist.
+pi-via-discord list-guilds                                 Print guild whitelist.
 
-pi-discord add-collaborator --user-id <id> --role <viewer|contributor> [--note <text>]
-pi-discord remove-collaborator --user-id <id>
-pi-discord list-collaborators
+pi-via-discord add-collaborator --user-id <id> --role <viewer|contributor> [--note <text>]
+pi-via-discord remove-collaborator --user-id <id>
+pi-via-discord list-collaborators
 
-pi-discord status [--json]                             Print pairing state.
+pi-via-discord status [--json]                             Print pairing state.
 
-pi-discord --version | --help
+pi-via-discord --version | --help
 ```
 
 ## Data layout
 
 ```
-~/.pi-discord/
-├─ pi-discord.sqlite                 Bot state — pairing, projects, workspaces, jobs, safe paths.
+~/.pi-via-discord/
+├─ pi-via-discord.sqlite                 Bot state — pairing, projects, workspaces, jobs, safe paths.
 ├─ pi-child-home/                    HOME we set for pi children. Recreated on every start.
 │   └─ .pi/agent/
 │       ├─ auth.json                 Mirrored from your real ~/.pi/agent/auth.json.
@@ -441,11 +441,11 @@ pi-discord --version | --help
 │       ├─ settings.json             Mirrored (lists npm-installed pi extensions).
 │       ├─ skills/                   Mirrored auto-discovery dir.
 │       ├─ prompt-templates/         Mirrored.
-│       └─ hermes-memory-config.json Bot-written: points memoryDir at ~/.pi-discord/shared/hermes-memory/.
+│       └─ hermes-memory-config.json Bot-written: points memoryDir at ~/.pi-via-discord/shared/hermes-memory/.
 ├─ pi-sessions/<wsId>/                Pi session JSONL files. `/pi tree` reads from here.
 ├─ worktrees/<wsId>/                  Git worktrees the bot creates per task.
-│   ├─ .llm-wiki/                     (junction → ~/.pi-discord/shared/wiki/<projectId>/.llm-wiki/)
-│   └─ graphify-out/                  (junction → ~/.pi-discord/shared/graphify-out/<projectId>/)
+│   ├─ .llm-wiki/                     (junction → ~/.pi-via-discord/shared/wiki/<projectId>/.llm-wiki/)
+│   └─ graphify-out/                  (junction → ~/.pi-via-discord/shared/graphify-out/<projectId>/)
 ├─ workspaces/                        Auto-created project repos from /project bind create:true <bare-name>.
 ├─ shared/
 │   ├─ hermes-memory/                 Cross-workspace structured note store (via hermes-memory-config.json).
@@ -453,13 +453,13 @@ pi-discord --version | --help
 │   └─ graphify-out/<projectId>/      Per-project code graph index.
 ├─ quarantine/                        Failed-create / unsafe worktrees moved aside.
 └─ logs/
-    ├─ pi-discord.log                 Root bot log (rotated, 16 MiB × 5).
+    ├─ pi-via-discord.log                 Root bot log (rotated, 16 MiB × 5).
     └─ <wsId>/<jobId>.log             Per-job log (one file per pi child run).
 ```
 
 Safe to delete while the bot is stopped: `pi-child-home/` (recreated on next
 start), `worktrees/<wsId>/` of closed workspaces, `quarantine/`. Don't delete
-`pi-discord.sqlite` unless you mean to factory-reset; don't touch
+`pi-via-discord.sqlite` unless you mean to factory-reset; don't touch
 `shared/` unless you mean to wipe memory.
 
 ## Security model
@@ -476,9 +476,9 @@ start), `worktrees/<wsId>/` of closed workspaces, `quarantine/`. Don't delete
   the startup surface minimal.
 - **Provider env explicitly opted in** — `OPENAI_API_KEY`,
   `ANTHROPIC_API_KEY`, etc. are stripped from the pi child env by default;
-  opt in per key via `PI_DISCORD_PROVIDER_ENV_ALLOW`.
+  opt in per key via `PI_VIA_DISCORD_PROVIDER_ENV_ALLOW`.
 - **Protected branches** — `main`/`master` (configurable via
-  `PI_DISCORD_PROTECTED_BRANCHES`) cannot be pushed to without an explicit
+  `PI_VIA_DISCORD_PROTECTED_BRANCHES`) cannot be pushed to without an explicit
   approval; force-push asks every time regardless.
 - **Trusted-project zones** — `/safe-path` is per-project and stored in
   SQLite. A safe path auto-approves `fs.edit` / `fs.write` / `fs.read` and

@@ -1,11 +1,11 @@
-// docs/08-approval-spec.md §4.8 — pi-discord policy extension.
+// docs/08-approval-spec.md §4.8 — pi-via-discord policy extension.
 //
 // This file is loaded by pi (NOT by our typechecker) via:
 //   pi --mode rpc --no-extensions --extension <path-to-this-file> ...
 //
 // It runs INSIDE the pi child process. Each tool call by the LLM passes
 // through the `tool_call` hook below. The hook:
-//   1. Reads workspace context from PI_DISCORD_* env vars our parent injects.
+//   1. Reads workspace context from PI_VIA_DISCORD_* env vars our parent injects.
 //   2. Builds a metadata object describing the tool call.
 //   3. Calls `ctx.ui.confirm(title, JSON.stringify(meta))`, which pi forwards
 //      to the parent as `extension_ui_request` (method=confirm) over RPC.
@@ -20,7 +20,7 @@
 // DV-003 (TOCTOU re-check): the meta payload always reflects the CURRENT
 // `event.input` (which pi makes mutable). If a previously approved row's
 // fingerprint differs from the current args' fingerprint, the parent's
-// `createFingerprintVerifier` (@pi-discord/core M11) supersedes the stale
+// `createFingerprintVerifier` (@pi-via-discord/core M11) supersedes the stale
 // row and denies the request — the trigger lives in this file because the
 // extension is the only path that runs immediately before the tool executes.
 //
@@ -56,7 +56,7 @@ function readEnv(name: string): string {
 function readProtectedBranches(): readonly string[] {
   const raw = (
     globalThis as { process: { env: Record<string, string | undefined> } }
-  ).process.env.PI_DISCORD_PROTECTED_BRANCHES;
+  ).process.env.PI_VIA_DISCORD_PROTECTED_BRANCHES;
   if (raw === undefined || raw === "") return [];
   try {
     const arr = JSON.parse(raw) as unknown;
@@ -74,9 +74,9 @@ export default function piDiscordPolicy(pi: ExtensionAPI): void {
     | { block: true; reason: string }
     | undefined
   > => {
-    const workspaceId = readEnv("PI_DISCORD_WORKSPACE_ID");
-    const jobId = readEnv("PI_DISCORD_JOB_ID");
-    const requestedBy = readEnv("PI_DISCORD_REQUESTED_BY");
+    const workspaceId = readEnv("PI_VIA_DISCORD_WORKSPACE_ID");
+    const jobId = readEnv("PI_VIA_DISCORD_JOB_ID");
+    const requestedBy = readEnv("PI_VIA_DISCORD_REQUESTED_BY");
 
     const meta: PiDiscordMeta = {
       tool: event.toolName,
@@ -95,19 +95,19 @@ export default function piDiscordPolicy(pi: ExtensionAPI): void {
     //     and supersedes/denies on mismatch (TOCTOU)
     let proceed: boolean;
     try {
-      proceed = await ctx.ui.confirm(`pi-discord: ${meta.tool}`, JSON.stringify(meta));
+      proceed = await ctx.ui.confirm(`pi-via-discord: ${meta.tool}`, JSON.stringify(meta));
     } catch (err) {
       // RPC dropped, parent disconnected — fail-closed.
       return {
         block: true,
-        reason: `pi-discord parent unreachable: ${
+        reason: `pi-via-discord parent unreachable: ${
           err instanceof Error ? err.message : String(err)
         }`,
       };
     }
 
     if (proceed !== true) {
-      return { block: true, reason: "pi-discord: approval declined" };
+      return { block: true, reason: "pi-via-discord: approval declined" };
     }
     return undefined;
   });
@@ -116,7 +116,7 @@ export default function piDiscordPolicy(pi: ExtensionAPI): void {
     // Tell the parent we're loaded. The status line is fire-and-forget per
     // DCR-005; the parent's reply renderer will surface it appropriately.
     try {
-      ctx.ui.setStatus?.("pi-discord", "policy extension loaded");
+      ctx.ui.setStatus?.("pi-via-discord", "policy extension loaded");
     } catch {
       // ctx.ui.setStatus is optional; ignore if pi changed the API surface.
     }

@@ -126,7 +126,7 @@ export async function recoverAndStart(opts: {
 }): Promise<{ ctx: RecoveryContext; result: RecoveryResult }>;
 ```
 
-호출자 (`@pi-discord/cli`)는 result.ready를 확인 후 long-running event loop에 진입.
+호출자 (`@pi-via-discord/cli`)는 result.ready를 확인 후 long-running event loop에 진입.
 
 ## 3. 데이터 모델
 
@@ -313,7 +313,7 @@ async function loadSettingsStage(ctx) {
 async function verifyPairingStage(ctx): Promise<boolean> {
   const ownerId = ctx.services.settings.get("paired_owner_id");
   if (!ownerId) {
-    // config에 PI_DISCORD_OWNER_USER_ID가 있는지 확인 (autopair)
+    // config에 PI_VIA_DISCORD_OWNER_USER_ID가 있는지 확인 (autopair)
     const fromEnv = ctx.services.config.pairing.ownerUserId;
     if (fromEnv) {
       ctx.services.settings.set("paired_owner_id", fromEnv);
@@ -715,12 +715,12 @@ catch-up worker는 §10 (discord) spec에서 이 list를 받아 비동기 fetch.
 
 이 패키지는 다른 모든 도메인 패키지의 service factory를 호출. 직접 import:
 
-- `@pi-discord/storage` — Repository factories.
-- `@pi-discord/platform` — PlatformAdapter.
-- `@pi-discord/git` — IntegrityCheck.
-- `@pi-discord/discord` — Discord client, slash command builder.
-- `@pi-discord/observability` — Logger, MetricsRegistry.
-- `@pi-discord/config` — Config schema.
+- `@pi-via-discord/storage` — Repository factories.
+- `@pi-via-discord/platform` — PlatformAdapter.
+- `@pi-via-discord/git` — IntegrityCheck.
+- `@pi-via-discord/discord` — Discord client, slash command builder.
+- `@pi-via-discord/observability` — Logger, MetricsRegistry.
+- `@pi-via-discord/config` — Config schema.
 
 외부 npm:
 

@@ -172,7 +172,7 @@ export interface GitService {
    * is set, also creates a single empty commit on the initial branch
    * — without that, the repo has no refs and downstream operations
    * (worktree-add, branch -b) fail with "base_branch_not_found".
-   * The empty commit uses author `pi-discord <pi-discord@local>`
+   * The empty commit uses author `pi-via-discord <pi-via-discord@local>`
    * inline so the operator doesn't need git user.name/email set.
    * Returns the absolute path of the initialized repo.
    */

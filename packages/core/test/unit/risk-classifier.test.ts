@@ -1,4 +1,4 @@
-import { createNoopLogger } from "@pi-discord/observability";
+import { createNoopLogger } from "@pi-via-discord/observability";
 import { describe, expect, it } from "vitest";
 import {
   builtinRiskRules,

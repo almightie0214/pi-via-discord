@@ -1,5 +1,5 @@
 {
-  "name": "pi-discord",
+  "name": "pi-via-discord",
   "version": "0.0.0",
   "private": true,
   "type": "module",
@@ -11,11 +11,11 @@
   "workspaces": ["packages/*"],
   "scripts": {
     "build": "npm run build:types && npm run build:foundation && npm run build:domain && npm run build:runtime && npm run build:cli",
-    "build:types": "npm run build -w @pi-discord/types",
-    "build:foundation": "npm run build -w @pi-discord/platform && npm run build -w @pi-discord/config && npm run build -w @pi-discord/redaction && npm run build -w @pi-discord/observability",
-    "build:domain": "npm run build -w @pi-discord/storage && npm run build -w @pi-discord/git && npm run build -w @pi-discord/approval",
-    "build:runtime": "npm run build -w @pi-discord/pi-runner && npm run build -w @pi-discord/core && npm run build -w @pi-discord/discord",
-    "build:cli": "npm run build -w @pi-discord/cli",
+    "build:types": "npm run build -w @pi-via-discord/types",
+    "build:foundation": "npm run build -w @pi-via-discord/platform && npm run build -w @pi-via-discord/config && npm run build -w @pi-via-discord/redaction && npm run build -w @pi-via-discord/observability",
+    "build:domain": "npm run build -w @pi-via-discord/storage && npm run build -w @pi-via-discord/git && npm run build -w @pi-via-discord/approval",
+    "build:runtime": "npm run build -w @pi-via-discord/pi-runner && npm run build -w @pi-via-discord/core && npm run build -w @pi-via-discord/discord",
+    "build:cli": "npm run build -w @pi-via-discord/cli",
     "test": "vitest run",
     "test:watch": "vitest",
     "test:coverage": "vitest run --coverage",

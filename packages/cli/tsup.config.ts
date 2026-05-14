@@ -1,7 +1,7 @@
 import { defineConfig } from "tsup";
 
 export default defineConfig({
-  entry: ["src/bin/pi-discord.ts", "src/main.ts"],
+  entry: ["src/bin/pi-via-discord.ts", "src/main.ts"],
   format: ["esm"],
   dts: true,
   splitting: false,
@@ -10,5 +10,5 @@ export default defineConfig({
   target: "node20",
   platform: "node",
   tsconfig: "./tsconfig.build.json",
-  external: [/^@pi-discord\//, /^node:/],
+  external: [/^@pi-via-discord\//, /^node:/],
 });

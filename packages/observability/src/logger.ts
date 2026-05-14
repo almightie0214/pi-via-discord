@@ -4,7 +4,7 @@ import {
   builtinPatterns,
   compilePatterns,
   createStreamRedactor,
-} from "@pi-discord/redaction";
+} from "@pi-via-discord/redaction";
 import pino, { type Logger as PinoLogger } from "pino";
 import { createPrettyStdoutStream } from "./pretty-stream.js";
 import { createRollingFileStream } from "./rolling-file-stream.js";
@@ -18,7 +18,7 @@ export interface LoggerOptions {
   readonly rotationSize?: number;
   /** Total kept file count (current + backups). Default 5. */
   readonly rotationFiles?: number;
-  /** Root log level. `PI_DISCORD_LOG_LEVEL` env wins if set. */
+  /** Root log level. `PI_VIA_DISCORD_LOG_LEVEL` env wins if set. */
   readonly level?: LogLevel;
   /** Apply stream redactor before persistent write. Default true. */
   readonly redact?: boolean;
@@ -59,7 +59,7 @@ const PINO_REDACT_PATHS: readonly string[] = [
 const DEFAULT_PLACEHOLDER = (p: RedactionPattern): string => `[REDACTED:${p.id}]`;
 
 export function createRootLogger(opts: LoggerOptions): Logger {
-  const envLevel = process.env.PI_DISCORD_LOG_LEVEL;
+  const envLevel = process.env.PI_VIA_DISCORD_LOG_LEVEL;
   const level: LogLevel =
     envLevel !== undefined && isLogLevel(envLevel) ? envLevel : (opts.level ?? "info");
 
@@ -82,19 +82,19 @@ export function createRootLogger(opts: LoggerOptions): Logger {
   }
 
   // Tee to stdout so an interactive operator sees logs immediately without
-  // tailing the file. Set PI_DISCORD_LOG_QUIET=1 (or =true) to suppress.
+  // tailing the file. Set PI_VIA_DISCORD_LOG_QUIET=1 (or =true) to suppress.
   // The file always gets the same stream (durable record + rotation).
   //
   // stdout goes through a pretty-printer (one-line per record, colored
   // level, compact `k=v` fields) so the operator's terminal stays
-  // scannable. PI_DISCORD_LOG_RAW=1 reverts to raw JSON on stdout for
+  // scannable. PI_VIA_DISCORD_LOG_RAW=1 reverts to raw JSON on stdout for
   // operators piping into jq or log shippers.
   const quiet =
-    process.env.PI_DISCORD_LOG_QUIET === "1" ||
-    process.env.PI_DISCORD_LOG_QUIET?.toLowerCase() === "true";
+    process.env.PI_VIA_DISCORD_LOG_QUIET === "1" ||
+    process.env.PI_VIA_DISCORD_LOG_QUIET?.toLowerCase() === "true";
   const rawStdout =
-    process.env.PI_DISCORD_LOG_RAW === "1" ||
-    process.env.PI_DISCORD_LOG_RAW?.toLowerCase() === "true";
+    process.env.PI_VIA_DISCORD_LOG_RAW === "1" ||
+    process.env.PI_VIA_DISCORD_LOG_RAW?.toLowerCase() === "true";
 
   const stdoutStream = rawStdout ? process.stdout : createPrettyStdoutStream();
 

@@ -1,1 +1,1 @@
-export const __approvalPackagePlaceholder = "@pi-discord/approval" as const;
+export const __approvalPackagePlaceholder = "@pi-via-discord/approval" as const;

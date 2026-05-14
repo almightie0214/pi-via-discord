@@ -1,4 +1,4 @@
-import { BaseError } from "@pi-discord/types";
+import { BaseError } from "@pi-via-discord/types";
 
 export class ObservabilityError extends BaseError {}
 export class LogRotationFailed extends ObservabilityError {}

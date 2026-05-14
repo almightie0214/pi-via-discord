@@ -74,7 +74,7 @@ interface SupervisorExitInfo {
   signal: NodeJS.Signals | null;
 }
 
-const DEBUG = process.env.PI_DISCORD_DEBUG_SUPERVISOR === "1";
+const DEBUG = process.env.PI_VIA_DISCORD_DEBUG_SUPERVISOR === "1";
 function dlog(msg: string): void {
   if (DEBUG) process.stderr.write(`[wsup] ${msg}\n`);
 }
@@ -83,12 +83,12 @@ export async function spawnViaWinSupervisor(
   options: WinSupervisorSpawnOptions,
 ): Promise<WinSupervisorSpawnResult> {
   const uuid = randomUUID();
-  const jobName = `pi-discord:${uuid}`;
-  const pipeName = `pi-discord-${uuid}`;
+  const jobName = `pi-via-discord:${uuid}`;
+  const pipeName = `pi-via-discord-${uuid}`;
   const pipePath = `\\\\.\\pipe\\${pipeName}`;
   dlog(`start uuid=${uuid}`);
 
-  const specDir = path.join(tmpdir(), "pi-discord", "supervisor-specs");
+  const specDir = path.join(tmpdir(), "pi-via-discord", "supervisor-specs");
   await mkdir(specDir, { recursive: true });
   dlog("mkdir done");
   const specFile = path.join(specDir, `${uuid}.json`);

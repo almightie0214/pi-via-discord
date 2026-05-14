@@ -1,8 +1,8 @@
 import * as fsp from "node:fs/promises";
 import { tmpdir } from "node:os";
 import * as path from "node:path";
-import { createNoopLogger } from "@pi-discord/observability";
-import { createAdapter } from "@pi-discord/platform";
+import { createNoopLogger } from "@pi-via-discord/observability";
+import { createAdapter } from "@pi-via-discord/platform";
 import { execa } from "execa";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import { type WorktreeService, createGitService, createWorktreeService } from "../../src/index.js";
@@ -18,7 +18,7 @@ describe("WorktreeService — real git CLI", () => {
 
   beforeEach(async () => {
     repo = await makeTestRepo({ initialBranch: "main" });
-    worktreeRoot = await fsp.mkdtemp(path.join(tmpdir(), "pi-discord-wt-"));
+    worktreeRoot = await fsp.mkdtemp(path.join(tmpdir(), "pi-via-discord-wt-"));
     worktree = createWorktreeService({ platform, git, logger });
   });
 

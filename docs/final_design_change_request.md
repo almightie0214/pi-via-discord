@@ -166,7 +166,7 @@ Classifier sets `reason` directly; fixture tests assert against it without re-de
 - `07-job-runtime-spec.md` §4.2 (RpcReader parse-error branch), §6 (error policy)
 - `16-test-fixtures-spec.md` §3 (fixture format) and §4 (`runtime_malformed_json_001`, `runtime_oversized_frame_001`)
 - `test/fixtures/spec-owned/pi-runtime-frames.jsonl`
-- Related implementation: `@pi-discord/core/src/job-runtime/rpc-framing.ts`, `@pi-discord/core/src/job-runtime/dispatcher.ts`
+- Related implementation: `@pi-via-discord/core/src/job-runtime/rpc-framing.ts`, `@pi-via-discord/core/src/job-runtime/dispatcher.ts`
 
 ### 3. Evidence
 
@@ -400,7 +400,7 @@ Rationale:
 **Change 2 — `07-job-runtime-spec.md` §4.3 extension isolation policy (lines 675–684).** Replace with:
 
 ```
-Extension isolation policy — parent must block all pi auto-discovery channels and load only the pi-discord policy extension.
+Extension isolation policy — parent must block all pi auto-discovery channels and load only the pi-via-discord policy extension.
 
 Strategy (only one valid path):
 
@@ -511,7 +511,7 @@ Note: pi does **not** consume the response for fire-and-forget methods, so the t
  * Method 분기:
  *   1) Dialog (response 필수): confirm, select, input, editor
  *      - confirm / select / input — approval gate를 거쳐 사용자 결정 반환
- *      - editor — pi-discord는 지원 안 함, 빈 응답 + error 메시지
+ *      - editor — pi-via-discord는 지원 안 함, 빈 응답 + error 메시지
  *   2) Fire-and-forget (response 무시): notify, setStatus, setWidget, setTitle, set_editor_text
  *      - reply renderer로 forward; reply 실패해도 ACK frame은 보냄
  *   3) 알 수 없는 method — warning 로그 + error 응답

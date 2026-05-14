@@ -9,14 +9,14 @@
 // trigger inside the policy extension hook so the real pi child actually
 // calls this just before running the tool.
 
-import type { Logger, MetricsRegistry } from "@pi-discord/observability";
+import type { Logger, MetricsRegistry } from "@pi-via-discord/observability";
 import {
   type ApprovalRepo,
   type Database,
   type JobEventRepo,
   createApprovalRepo,
   createJobEventRepo,
-} from "@pi-discord/storage";
+} from "@pi-via-discord/storage";
 import { computeActionFingerprint } from "./fingerprint.js";
 import type { RiskClass } from "./types.js";
 

@@ -1,4 +1,4 @@
-import type { WorkspaceRow, WorkspaceStatus } from "@pi-discord/storage";
+import type { WorkspaceRow, WorkspaceStatus } from "@pi-via-discord/storage";
 
 export interface TaskStartRequest {
   guildId: string;

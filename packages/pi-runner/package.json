@@ -1,5 +1,5 @@
 {
-  "name": "@pi-discord/pi-runner",
+  "name": "@pi-via-discord/pi-runner",
   "version": "0.0.0",
   "private": true,
   "type": "module",
@@ -20,10 +20,10 @@
     "typecheck": "tsc --noEmit"
   },
   "dependencies": {
-    "@pi-discord/types": "*",
-    "@pi-discord/platform": "*",
-    "@pi-discord/observability": "*",
-    "@pi-discord/storage": "*",
-    "@pi-discord/approval": "*"
+    "@pi-via-discord/types": "*",
+    "@pi-via-discord/platform": "*",
+    "@pi-via-discord/observability": "*",
+    "@pi-via-discord/storage": "*",
+    "@pi-via-discord/approval": "*"
   }
 }

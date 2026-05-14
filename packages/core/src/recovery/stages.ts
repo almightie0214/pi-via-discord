@@ -10,7 +10,7 @@
 // throwing, except where the spec says the stage is fatal.
 
 import { access } from "node:fs/promises";
-import type { WorktreeService } from "@pi-discord/git";
+import type { WorktreeService } from "@pi-via-discord/git";
 import {
   type ApprovalRepo,
   type InboxRepo,
@@ -33,7 +33,7 @@ import {
   createWorkspaceRepo,
   openDatabase,
   runMigrations,
-} from "@pi-discord/storage";
+} from "@pi-via-discord/storage";
 import { RecoveryError } from "./errors.js";
 import type { PendingDm, RecoveryContext, RecoveryStage, RecoveryWarning } from "./types.js";
 
@@ -70,7 +70,7 @@ async function pathExists(p: string): Promise<boolean> {
 
 export async function openDbStage(ctx: RecoveryContext): Promise<void> {
   if (ctx.services.db !== undefined) return; // idempotent: already open.
-  const dbPath = ctx.services.config.storage.dbPath ?? "pi-discord.sqlite";
+  const dbPath = ctx.services.config.storage.dbPath ?? "pi-via-discord.sqlite";
   try {
     const db = await openDatabase({ path: dbPath });
     ctx.services.db = db;
@@ -413,7 +413,7 @@ export async function finalizeUnfinishedJobsStage(ctx: RecoveryContext): Promise
           refKind: "send_initial",
           jobId: job.id,
           text:
-            "_pi-discord_ ⚠ Job did not finish before the bot restarted." +
+            "_pi-via-discord_ ⚠ Job did not finish before the bot restarted." +
             " The previous run has been marked as failed; please re-issue the request if needed.",
           allowedMentions: { parse: [] },
         }),

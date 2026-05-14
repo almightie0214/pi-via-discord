@@ -11,16 +11,16 @@
 import { mkdtemp, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import path from "node:path";
-import type { Config } from "@pi-discord/config";
-import { createOutboxService } from "@pi-discord/core";
-import { createMetricsRegistry, createNoopLogger } from "@pi-discord/observability";
+import type { Config } from "@pi-via-discord/config";
+import { createOutboxService } from "@pi-via-discord/core";
+import { createMetricsRegistry, createNoopLogger } from "@pi-via-discord/observability";
 import {
   type AuditContext,
   type Database,
   MIGRATIONS_DIR,
   openDatabase,
   runMigrations,
-} from "@pi-discord/storage";
+} from "@pi-via-discord/storage";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { EditResult, OutboxSenderPort, SendResult } from "../../src/discord-client.js";
 import { createOutboxSender } from "../../src/outbox-sender.js";
@@ -63,7 +63,7 @@ interface Harness {
 }
 
 async function setupHarness(): Promise<Harness> {
-  const dir = await mkdtemp(path.join(tmpdir(), "pi-discord-outbox-"));
+  const dir = await mkdtemp(path.join(tmpdir(), "pi-via-discord-outbox-"));
   const db = await openDatabase({ path: path.join(dir, "test.sqlite") });
   await runMigrations({ db, migrationsDir: MIGRATIONS_DIR, backupBeforeApply: false });
   return {

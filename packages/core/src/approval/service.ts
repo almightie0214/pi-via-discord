@@ -1,9 +1,9 @@
 // docs/08-approval-spec.md §4.3 – §4.7, §4.10.
 
 import { randomBytes } from "node:crypto";
-import type { Config } from "@pi-discord/config";
-import type { ProtectedBranchAction, ProtectedBranchChecker } from "@pi-discord/git";
-import type { Logger, MetricsRegistry } from "@pi-discord/observability";
+import type { Config } from "@pi-via-discord/config";
+import type { ProtectedBranchAction, ProtectedBranchChecker } from "@pi-via-discord/git";
+import type { Logger, MetricsRegistry } from "@pi-via-discord/observability";
 import {
   ApprovalDuplicateNonceError,
   type ApprovalGrantRepo,
@@ -20,7 +20,7 @@ import {
   createJobRepo,
   createOutboxRepo,
   createWorkspaceRepo,
-} from "@pi-discord/storage";
+} from "@pi-via-discord/storage";
 import { ulid } from "ulid";
 import type { PairingService } from "../pairing/index.js";
 import { computeActionFingerprint, normalizeArgsForFingerprint } from "./fingerprint.js";
@@ -1170,7 +1170,7 @@ export function createApprovalService(opts: CreateApprovalServiceOptions): Appro
           type: "extension_ui_response",
           id: req.id,
           value: "",
-          error: { message: `${req.method} not supported in pi-discord` },
+          error: { message: `${req.method} not supported in pi-via-discord` },
         };
       default:
         logger.warn({ method: req.method, reqId: req.id }, "unknown ui method");

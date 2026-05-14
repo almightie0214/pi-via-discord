@@ -1,4 +1,4 @@
-import { BaseError, PermanentError } from "@pi-discord/types";
+import { BaseError, PermanentError } from "@pi-via-discord/types";
 
 export class PairingError extends BaseError {}
 export class PairingCodeExpired extends PairingError {}

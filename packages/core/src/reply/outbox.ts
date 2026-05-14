@@ -1,17 +1,17 @@
 // docs/09-reply-render-spec.md §2 OutboxService + §3.6 failure semantics.
 //
 // Thin storage-backed wrapper. The actual Discord REST sender lives in
-// `@pi-discord/discord` (M10 sender phase) and consumes the rows produced
+// `@pi-via-discord/discord` (M10 sender phase) and consumes the rows produced
 // here. This layer is sync from the renderer's perspective.
 
-import type { Config } from "@pi-discord/config";
-import type { Logger } from "@pi-discord/observability";
+import type { Config } from "@pi-via-discord/config";
+import type { Logger } from "@pi-via-discord/observability";
 import {
   type Database,
   type OutboxRepo,
   type OutboxRow as StorageOutboxRow,
   createOutboxRepo,
-} from "@pi-discord/storage";
+} from "@pi-via-discord/storage";
 import type { OutboxKind, SentInfo } from "./types.js";
 
 export type { SentInfo };

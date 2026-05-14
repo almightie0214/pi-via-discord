@@ -1,4 +1,4 @@
-import type { IncomingMessage } from "@pi-discord/core";
+import type { IncomingMessage } from "@pi-via-discord/core";
 
 export interface GuildInfo {
   readonly id: string;

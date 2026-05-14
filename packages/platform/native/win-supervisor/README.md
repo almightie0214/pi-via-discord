@@ -1,6 +1,6 @@
-# pi-discord-win-supervisor
+# pi-via-discord-win-supervisor
 
-Windows Job Object supervisor for pi-discord. See `docs/13-platform-spec.md` §4.1.1.
+Windows Job Object supervisor for pi-via-discord. See `docs/13-platform-spec.md` §4.1.1.
 
 This native helper exists only on Windows. POSIX hosts use `setsid` + process-group kill via the Node `PlatformAdapter` directly.
 
@@ -20,7 +20,7 @@ This native helper exists only on Windows. POSIX hosts use `setsid` + process-gr
 
 ```powershell
 cd packages/platform/native/win-supervisor
-go build -trimpath -ldflags "-s -w" -o ../../dist/win32-x64/pi-discord-win-supervisor.exe ./cmd/pi-discord-win-supervisor
+go build -trimpath -ldflags "-s -w" -o ../../dist/win32-x64/pi-via-discord-win-supervisor.exe ./cmd/pi-via-discord-win-supervisor
 ```
 
 Requires Go `>=1.22 <1.27`.

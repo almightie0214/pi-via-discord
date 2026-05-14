@@ -1,4 +1,4 @@
-import { createNoopLogger } from "@pi-discord/observability";
+import { createNoopLogger } from "@pi-via-discord/observability";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { createWatchdog } from "../../src/job-runtime/index.js";
 

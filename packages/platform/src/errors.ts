@@ -1,4 +1,4 @@
-import { BaseError, InvariantViolation, PermanentError } from "@pi-discord/types";
+import { BaseError, InvariantViolation, PermanentError } from "@pi-via-discord/types";
 
 export class PlatformError extends BaseError {}
 export class PiBinaryNotFound extends PlatformError {}

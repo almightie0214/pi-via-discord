@@ -18,7 +18,7 @@ const POSIX_ESSENTIAL_KEYS = ["HOME", "USER", "LOGNAME", "SHELL", "TMPDIR", "TZ"
 // that the caller forgot to sanitize. The canonical complete enumeration lives
 // in §07 ChildEnvBuilder; this regex is the last line of defence at the
 // PlatformAdapter boundary.
-const SECRET_KEY_RE = /^(DISCORD_|PI_DISCORD_SECRET|.*(?:TOKEN|PASSWORD|SECRET|API_KEY).*)$/i;
+const SECRET_KEY_RE = /^(DISCORD_|PI_VIA_DISCORD_SECRET|.*(?:TOKEN|PASSWORD|SECRET|API_KEY).*)$/i;
 
 export function buildChildEnv(opts: BuildEnvOptions, platformId: PlatformId): NodeJS.ProcessEnv {
   const out: NodeJS.ProcessEnv = {};
@@ -65,7 +65,7 @@ export function buildChildEnv(opts: BuildEnvOptions, platformId: PlatformId): No
   }
 
   for (const key of Object.keys(out)) {
-    if (SECRET_KEY_RE.test(key) && !key.startsWith("PI_DISCORD_")) {
+    if (SECRET_KEY_RE.test(key) && !key.startsWith("PI_VIA_DISCORD_")) {
       delete out[key];
     }
   }

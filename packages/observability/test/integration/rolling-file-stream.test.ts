@@ -10,7 +10,7 @@ describe("RollingFileStream", () => {
   let filePath: string;
 
   beforeEach(async () => {
-    dir = await mkdtemp(path.join(tmpdir(), "pi-discord-rfs-"));
+    dir = await mkdtemp(path.join(tmpdir(), "pi-via-discord-rfs-"));
     filePath = path.join(dir, "main.log");
   });
 

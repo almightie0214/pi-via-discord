@@ -67,7 +67,7 @@ export interface DatabaseOptions {
   journalMode?: "wal" | "delete";          // default wal
   foreignKeys?: boolean;                   // default true (MUST)
   enableSettingsAudit?: boolean;           // default true; SettingsRepo application-level audit 기록
-  logger?: Logger;                         // from @pi-discord/observability
+  logger?: Logger;                         // from @pi-via-discord/observability
 }
 
 export interface Database {
@@ -501,7 +501,7 @@ async function openDatabase(opts: DatabaseOptions): Promise<Database> {
   }).catch((err) => {
     if (err.code === "ELOCKED") {
       throw new SingleWriterViolation(
-        `another pi-discord instance is using this database (${resolvedPath})`,
+        `another pi-via-discord instance is using this database (${resolvedPath})`,
       );
     }
     throw err;
@@ -564,7 +564,7 @@ async function runMigrations(opts): Promise<MigrationResult> {
   if (currentVersion > expectMaxKnownVersion) {
     throw new SchemaDowngradeError(
       `DB version ${currentVersion} is newer than max known ${expectMaxKnownVersion}. ` +
-      `Upgrade pi-discord or restore from backup.`,
+      `Upgrade pi-via-discord or restore from backup.`,
     );
   }
   
@@ -787,7 +787,7 @@ export async function backup(opts: { db: Database; suffix?: string; dir?: string
   
   const ts = new Date().toISOString().replace(/[:.]/g, "-");
   const suffix = opts.suffix ? `.${opts.suffix}` : "";
-  const target = path.join(dir, `pi-discord.${ts}${suffix}.sqlite.bak`);
+  const target = path.join(dir, `pi-via-discord.${ts}${suffix}.sqlite.bak`);
   
   // better-sqlite3 backup API
   await opts.db.raw.backup(target);
@@ -844,7 +844,7 @@ export async function restore(opts: { backupPath: string; targetDbPath: string }
       // restore는 사용자 데이터와 DB 무결성에 직접 영향을 주므로
       // lock 파일 강제 제거로 우회하지 않는다. stale lock 판단은 proper-lockfile의 stale 옵션에 맡긴다.
       throw new RestoreLockError(
-        `target DB is in use; stop pi-discord first before restore`,
+        `target DB is in use; stop pi-via-discord first before restore`,
       );
     }
     throw err;
@@ -852,7 +852,7 @@ export async function restore(opts: { backupPath: string; targetDbPath: string }
 }
 ```
 
-CLI 명령은 `@pi-discord/cli`가 호출 (`pi-discord backup`, `pi-discord restore --from <path>`).
+CLI 명령은 `@pi-via-discord/cli`가 호출 (`pi-via-discord backup`, `pi-via-discord restore --from <path>`).
 
 ## 5. 외부 의존성
 
@@ -861,7 +861,7 @@ CLI 명령은 `@pi-discord/cli`가 호출 (`pi-discord backup`, `pi-discord rest
 - `ulid@^2` — ID 생성.
 - `zod@^3` — 외부 입력(예: migration 파일 이름) validation.
 - `@types/better-sqlite3@^7.6` — types.
-- 내부: `@pi-discord/types`, `@pi-discord/platform`, `@pi-discord/observability`.
+- 내부: `@pi-via-discord/types`, `@pi-via-discord/platform`, `@pi-via-discord/observability`.
 
 native build 필요 (better-sqlite3). npm install 시 prebuilt binary가 대부분 OS+Node 조합에서 제공됨. 만약 prebuilt 미스이면 node-gyp + Python + 빌드 toolchain 필요 — README의 setup 절에 명시.
 
@@ -953,10 +953,10 @@ function tryAcquireWorkspaceCreatingLock(threadId, ...): WorkspaceRow | null {
 
 ### Fixtures
 
-- `@pi-discord/test-utils`가 `makeTestDb()` helper 제공. temp dir에 fresh DB 생성 + migration 적용까지.
+- `@pi-via-discord/test-utils`가 `makeTestDb()` helper 제공. temp dir에 fresh DB 생성 + migration 적용까지.
 
 ```typescript
-import { makeTestDb } from "@pi-discord/test-utils";
+import { makeTestDb } from "@pi-via-discord/test-utils";
 
 test("workspace creating lock", async () => {
   const { db, cleanup } = await makeTestDb();

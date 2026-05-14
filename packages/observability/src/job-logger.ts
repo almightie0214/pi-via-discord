@@ -6,7 +6,7 @@ import {
   builtinPatterns,
   compilePatterns,
   createStreamRedactor,
-} from "@pi-discord/redaction";
+} from "@pi-via-discord/redaction";
 import pino from "pino";
 import type { LogLevel, Logger } from "./logger.js";
 

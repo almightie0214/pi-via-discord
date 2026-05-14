@@ -1,5 +1,5 @@
-import type { Config } from "@pi-discord/config";
-import { createNoopLogger } from "@pi-discord/observability";
+import type { Config } from "@pi-via-discord/config";
+import { createNoopLogger } from "@pi-via-discord/observability";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import {
   createDebounceWindow,

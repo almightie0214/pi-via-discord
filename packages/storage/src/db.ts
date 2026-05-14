@@ -1,7 +1,7 @@
 import { open as fsOpen, mkdir } from "node:fs/promises";
 import path from "node:path";
-import { type Logger, createNoopLogger } from "@pi-discord/observability";
-import { getPlatformAdapter } from "@pi-discord/platform";
+import { type Logger, createNoopLogger } from "@pi-via-discord/observability";
+import { getPlatformAdapter } from "@pi-via-discord/platform";
 import Sqlite from "better-sqlite3";
 import { lock as acquireLock } from "proper-lockfile";
 import { type AuditContext, auditContext } from "./audit-context.js";
@@ -65,7 +65,7 @@ export async function openDatabase(opts: DatabaseOptions): Promise<Database> {
     const code = (err as NodeJS.ErrnoException | undefined)?.code;
     if (code === "ELOCKED") {
       throw new SingleWriterViolation(
-        `another pi-discord instance is using this database (${resolvedPath})`,
+        `another pi-via-discord instance is using this database (${resolvedPath})`,
         { cause: err },
       );
     }
@@ -86,7 +86,7 @@ export async function openDatabase(opts: DatabaseOptions): Promise<Database> {
   try {
     raw.pragma(`busy_timeout = ${opts.busyTimeoutMs ?? 5000}`);
     // Windows: WAL 모드 + SHM(shared memory) 파일이 process 간에 제대로
-    // 공유되지 않는 케이스가 있어. pi-discord는 bot + CLI(allow-guild)가
+    // 공유되지 않는 케이스가 있어. pi-via-discord는 bot + CLI(allow-guild)가
     // 같은 DB를 동시에 만지는 구조라 cross-process consistency가 필수.
     // DELETE 모드는 단순 file lock 기반이라 안전. WAL의 concurrent-read
     // 이점은 우리 write 볼륨에선 필요 없음. POSIX는 WAL 그대로 유지.

@@ -1,4 +1,4 @@
-import type { ProjectRow } from "@pi-discord/storage";
+import type { ProjectRow } from "@pi-via-discord/storage";
 
 export interface BindRequest {
   readonly guildId: string;

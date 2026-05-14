@@ -1,4 +1,4 @@
-import { BaseError } from "@pi-discord/types";
+import { BaseError } from "@pi-via-discord/types";
 import type { RecoveryStage } from "./types.js";
 
 export class RecoveryError extends BaseError {

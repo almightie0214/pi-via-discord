@@ -1,5 +1,5 @@
 {
-  "name": "@pi-discord/config",
+  "name": "@pi-via-discord/config",
   "version": "0.0.0",
   "private": true,
   "type": "module",
@@ -20,7 +20,7 @@
     "typecheck": "tsc --noEmit"
   },
   "dependencies": {
-    "@pi-discord/types": "*",
+    "@pi-via-discord/types": "*",
     "zod": "^3.23.0"
   }
 }

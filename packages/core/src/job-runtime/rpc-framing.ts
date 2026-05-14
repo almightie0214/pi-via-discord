@@ -11,7 +11,7 @@
 //     stop + job=failed.
 
 import { EventEmitter } from "node:events";
-import type { Logger } from "@pi-discord/observability";
+import type { Logger } from "@pi-via-discord/observability";
 import { PiRpcProtocolError } from "./errors.js";
 
 const LF = 0x0a;

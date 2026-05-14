@@ -1,5 +1,5 @@
-import type { JobDispatcher, MessagePipeline, WorkspaceService } from "@pi-discord/core";
-import type { Logger } from "@pi-discord/observability";
+import type { JobDispatcher, MessagePipeline, WorkspaceService } from "@pi-via-discord/core";
+import type { Logger } from "@pi-via-discord/observability";
 import { adaptDiscordMessage } from "./message-adapter.js";
 import type { RawDiscordMessage } from "./types.js";
 

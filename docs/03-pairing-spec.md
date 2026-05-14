@@ -289,7 +289,7 @@ parent 시작 시 recovery의 `verify_pairing` 단계가 다음 순서로 시도
    → 값 있음:           이미 paired. application_id 검증 단계로.
    → 값 없음:           아래 mode 순서로 시도.
 
-2. config.pairing.ownerUserId (env PI_DISCORD_OWNER_USER_ID) 확인.
+2. config.pairing.ownerUserId (env PI_VIA_DISCORD_OWNER_USER_ID) 확인.
    → 값 있음:           setOwner(userId, "config"). pairing 완료.
    → 값 없음:           다음 mode로.
 
@@ -525,7 +525,7 @@ config schema:
 
 ```yaml
 pairing:
-  ownerUserId: ${PI_DISCORD_OWNER_USER_ID}    # mode 1: 있으면 즉시 owner로 사용
+  ownerUserId: ${PI_VIA_DISCORD_OWNER_USER_ID}    # mode 1: 있으면 즉시 owner로 사용
   autoEnrollFirstGuild: false                  # mode 3: 기본 false, true일 때만 첫 guild owner 자동 등록
   allowDmCode: true                            # mode 4: 기본 true
   dmCodeTtlMs: 300000                          # 5분
@@ -583,7 +583,7 @@ allowed_guild_ids는 *receiving* 측 정책. 이미 만들어진 project의 chan
 
 #### authorize 구현
 
-`authorize()`의 `authorized: true`는 “이 사용자가 pi-discord가 아는 주체이며 해당 guild가 허용되어 있다”는 뜻이다. 특정 lane/action을 허용한다는 뜻은 아니다. lane별 권한은 message-pipeline에서 role을 기준으로 한 번 더 판단한다.
+`authorize()`의 `authorized: true`는 “이 사용자가 pi-via-discord가 아는 주체이며 해당 guild가 허용되어 있다”는 뜻이다. 특정 lane/action을 허용한다는 뜻은 아니다. lane별 권한은 message-pipeline에서 role을 기준으로 한 번 더 판단한다.
 
 ```typescript
 authorize(userId, guildId): AuthorizationResult {
@@ -628,11 +628,11 @@ collaborator를 제거하면 그 사용자의 active running job은 어떻게 �
 
 #### 호출 컨텍스트
 
-`pi-discord <subcommand>` 형태로 `@pi-discord/cli`가 진입점. 일반 startup이 아닌 admin 작업.
+`pi-via-discord <subcommand>` 형태로 `@pi-via-discord/cli`가 진입점. 일반 startup이 아닌 admin 작업.
 
-- `pi-discord start` → 정상 운영 (recovery + event loop).
-- `pi-discord set-owner --user-id 222...` → §4.6 admin 작업.
-- `pi-discord backup`, `restore` 등 → 별도 spec (§02).
+- `pi-via-discord start` → 정상 운영 (recovery + event loop).
+- `pi-via-discord set-owner --user-id 222...` → §4.6 admin 작업.
+- `pi-via-discord backup`, `restore` 등 → 별도 spec (§02).
 
 #### 동작 정책
 
@@ -650,7 +650,7 @@ export async function runOwnerCli(opts): Promise<OwnerCliResult> {
       return {
         exitCode: 2,
         stdout: "",
-        stderr: "pi-discord is running. Stop it first (Ctrl+C or pi-discord stop).\n",
+        stderr: "pi-via-discord is running. Stop it first (Ctrl+C or pi-via-discord stop).\n",
       };
     }
     return { exitCode: 1, stdout: "", stderr: `db open failed: ${err.message}\n` };
@@ -729,16 +729,16 @@ function err(msg: string): OwnerCliResult { return { exitCode: 1, stdout: "", st
 #### CLI 사용 예
 
 ```
-$ pi-discord set-owner --user-id 222222222222222222
+$ pi-via-discord set-owner --user-id 222222222222222222
 owner set to 222222222222222222
 
-$ pi-discord allow-guild --guild-id 111111111111111111
+$ pi-via-discord allow-guild --guild-id 111111111111111111
 guild 111111111111111111 allowed
 
-$ pi-discord add-collaborator --user-id 333... --role contributor --note "alice"
+$ pi-via-discord add-collaborator --user-id 333... --role contributor --note "alice"
 collaborator 333... (contributor) added
 
-$ pi-discord status
+$ pi-via-discord status
 Owner:             222222222222222222
 Application:       444444444444444444
 Paired at:         2026-05-11T09:00:00Z
@@ -749,10 +749,10 @@ Allowed guilds:    1
 Collaborators:     1
   - 333... contributor (alice)
 
-$ pi-discord reset-pair --confirm
+$ pi-via-discord reset-pair --confirm
 pairing reset. owner_id cleared. allowed guilds and collaborators preserved.
 
-$ pi-discord status
+$ pi-via-discord status
 Owner:             (unpaired)
 ...
 Allowed guilds:    1
@@ -763,7 +763,7 @@ Collaborators:     1
 
 ### 4.7 Application ID 검증
 
-`@pi-discord/core/recovery`의 `verify_application_id` stage가 호출. 본 spec은 helper만:
+`@pi-via-discord/core/recovery`의 `verify_application_id` stage가 호출. 본 spec은 helper만:
 
 ```typescript
 getApplicationId(): string | null {
@@ -783,7 +783,7 @@ application_id 불일치 시 동작은 recovery spec (§14 §4.2.13)에 박혀 �
 
 ### 4.8 Multi-device pairing 거부
 
-설계서 §8.2의 pi-discord invariant: 한 bot은 한 시점에 하나의 gateway만.
+설계서 §8.2의 pi-via-discord invariant: 한 bot은 한 시점에 하나의 gateway만.
 
 이 invariant는 Discord 측에서 4014로 강제되지만, 우리도 자체 detection:
 
@@ -867,10 +867,10 @@ reset과 hard-reset 둘 다 `settings_audit`에 명시적으로 기록. CLI가 �
 
 ## 5. 외부 의존성
 
-- `@pi-discord/storage` — Database, SettingsRepo, AuditContext.
-- `@pi-discord/observability` — Logger, MetricsRegistry.
-- `@pi-discord/config` — Config schema.
-- `@pi-discord/types`.
+- `@pi-via-discord/storage` — Database, SettingsRepo, AuditContext.
+- `@pi-via-discord/observability` — Logger, MetricsRegistry.
+- `@pi-via-discord/config` — Config schema.
+- `@pi-via-discord/types`.
 - npm: `node:crypto` (timingSafeEqual), `node:os` (hostname).
 
 ## 6. 에러 처리
@@ -963,7 +963,7 @@ DM code 관련 오류는 `ClaimResult` discriminated union으로 return (throw �
 - 설계서 §8.8 (Collaborator): §4.5.
 - 설계서 §8.9 (Token rotation): §4.7 application_id verify는 §14 recovery에서.
 - 설계서 §8.10 (Local CLI): §4.6.
-- 설계서 §17.3 (PI_DISCORD_OWNER_USER_ID): §4.1 mode 2.
+- 설계서 §17.3 (PI_VIA_DISCORD_OWNER_USER_ID): §4.1 mode 2.
 
 ## 11. 변경 영향
 

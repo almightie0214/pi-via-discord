@@ -9,7 +9,7 @@ describe("createJobLogger", () => {
   let dir: string;
 
   beforeEach(async () => {
-    dir = await mkdtemp(path.join(tmpdir(), "pi-discord-joblog-"));
+    dir = await mkdtemp(path.join(tmpdir(), "pi-via-discord-joblog-"));
   });
 
   afterEach(async () => {

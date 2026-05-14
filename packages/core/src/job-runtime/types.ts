@@ -1,6 +1,6 @@
 // docs/07-job-runtime-spec.md §2.
 
-import type { ResolvedPiBinary } from "@pi-discord/platform";
+import type { ResolvedPiBinary } from "@pi-via-discord/platform";
 
 export type JobKind = "mutate" | "read";
 

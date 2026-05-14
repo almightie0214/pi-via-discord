@@ -1,9 +1,9 @@
 import { access } from "node:fs/promises";
 import path from "node:path";
-import type { Config } from "@pi-discord/config";
-import type { GitService } from "@pi-discord/git";
-import type { Logger } from "@pi-discord/observability";
-import type { PlatformAdapter } from "@pi-discord/platform";
+import type { Config } from "@pi-via-discord/config";
+import type { GitService } from "@pi-via-discord/git";
+import type { Logger } from "@pi-via-discord/observability";
+import type { PlatformAdapter } from "@pi-via-discord/platform";
 import {
   type AuditContext,
   type Database,
@@ -15,7 +15,7 @@ import {
   createWorkspaceRepo,
   isSnowflake,
   type ProjectRepo,
-} from "@pi-discord/storage";
+} from "@pi-via-discord/storage";
 import { normalizeOriginUrl } from "./normalize.js";
 import type {
   BindRequest,

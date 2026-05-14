@@ -1,4 +1,4 @@
-import { BaseError, PermanentError, UserDataError } from "@pi-discord/types";
+import { BaseError, PermanentError, UserDataError } from "@pi-via-discord/types";
 
 export class StorageError extends BaseError {}
 

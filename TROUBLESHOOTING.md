@@ -2,8 +2,8 @@
 
 Practical fixes for the issues an operator most commonly hits during install,
 pair, and run. If your problem isn't listed here, check the per-job log
-(`~/.pi-discord/logs/<wsId>/<jobId>.log`) and the root log
-(`~/.pi-discord/logs/pi-discord.log`).
+(`~/.pi-via-discord/logs/<wsId>/<jobId>.log`) and the root log
+(`~/.pi-via-discord/logs/pi-via-discord.log`).
 
 ---
 
@@ -17,7 +17,7 @@ before launch, or use an env file with your process supervisor:
 ```bash
 export DISCORD_TOKEN=MTAxxxxx...
 export DISCORD_APPLICATION_ID=111111111111111111
-pi-discord start
+pi-via-discord start
 ```
 
 The token must start with `MTA…`/`MTI…`/`MTM…` (modern Discord bot tokens) or
@@ -30,7 +30,7 @@ The `better-sqlite3` native module didn't build for your Node version. Easiest
 fix:
 
 ```bash
-cd <pi-discord checkout>
+cd <pi-via-discord checkout>
 npm rebuild better-sqlite3
 ```
 
@@ -44,9 +44,9 @@ The bot couldn't find `pi` on `PATH`. Either:
 
 - Install pi globally: `npm install -g @earendil-works/pi-coding-agent` — then
   verify with `which pi` (POSIX) / `where pi` (Windows).
-- Or set `PI_DISCORD_PI_COMMAND` to the absolute path of `pi`:
+- Or set `PI_VIA_DISCORD_PI_COMMAND` to the absolute path of `pi`:
   ```
-  PI_DISCORD_PI_COMMAND=/Users/me/.npm-global/bin/pi pi-discord start
+  PI_VIA_DISCORD_PI_COMMAND=/Users/me/.npm-global/bin/pi pi-via-discord start
   ```
 
 The bot **starts** without pi (recovery + Discord still work) but **refuses to
@@ -56,12 +56,12 @@ dispatch jobs** until a real pi binary is wired. You can fix pi and restart.
 
 The recovery loop failed at stage 1 (`open_db`) before producing a usable
 Database. Most common cause: the SQLite file is held open by another
-`pi-discord` process. Stop the other instance, then restart.
+`pi-via-discord` process. Stop the other instance, then restart.
 
 If you're sure no other process is holding the file, on Linux check `fuser`:
 
 ```bash
-fuser ~/.pi-discord/pi-discord.sqlite
+fuser ~/.pi-via-discord/pi-via-discord.sqlite
 ```
 
 On Windows, `Get-Process | Where-Object {$_.Modules.FileName -match 'better-sqlite3'}`
@@ -75,10 +75,10 @@ shows Node processes that have the native binding loaded.
 
 Three usual causes:
 
-1. **Pairing wait mode.** The bot logged `pi-discord ready=false — pairing wait mode`
+1. **Pairing wait mode.** The bot logged `pi-via-discord ready=false — pairing wait mode`
    on startup. Pair via:
    ```
-   pi-discord set-owner --user-id <your-discord-snowflake>
+   pi-via-discord set-owner --user-id <your-discord-snowflake>
    ```
    Then restart the bot.
 2. **Channel not bound.** The bot only listens in channels that have been
@@ -96,7 +96,7 @@ The bot's recovery flow queues owner DMs (`pendingOwnerDms`) and flushes
 them once the Discord gateway is ready (stage 15 `ready_handshake`). If
 nothing arrives:
 
-- Verify the owner is paired: `pi-discord status` shows the owner snowflake.
+- Verify the owner is paired: `pi-via-discord status` shows the owner snowflake.
 - Verify your Discord privacy: in the server where the bot lives,
   **Server Settings → Privacy → Allow direct messages from server members**
   must be ON (otherwise Discord blocks the bot's DM).
@@ -115,7 +115,7 @@ does, file a bug and check the per-job log.
 
 ## Approval flow
 
-### Every tool call gets denied with `pi-discord parent unreachable`
+### Every tool call gets denied with `pi-via-discord parent unreachable`
 
 The policy extension inside pi can't reach the bot over RPC stdin/stdout. The
 child process has crashed or the bot's `JobDispatcher` lost the RPC channel.
@@ -171,14 +171,14 @@ OutboxSender drains it on its next poll.
 
 If you see a job stuck in `running` after at least one restart:
 
-- Check `pi-discord.sqlite` directly:
+- Check `pi-via-discord.sqlite` directly:
   ```
-  sqlite3 ~/.pi-discord/pi-discord.sqlite "select id, status, finished_at from jobs where status='running';"
+  sqlite3 ~/.pi-via-discord/pi-via-discord.sqlite "select id, status, finished_at from jobs where status='running';"
   ```
 - Stage 8 only finalizes rows where `listUnfinished()` returns them. If your
   row isn't there, the storage layer may not consider it unfinished —
   inspect `status` carefully.
-- As a last resort: `pi-discord hard-reset --confirm` wipes the entire bot
+- As a last resort: `pi-via-discord hard-reset --confirm` wipes the entire bot
   state.
 
 ### Recovery says `extension isolation probe FAILED — fail-closed`
@@ -192,9 +192,9 @@ To re-probe after upgrading pi:
 
 ```bash
 # Delete the cached probe result; the next start will re-probe.
-sqlite3 ~/.pi-discord/pi-discord.sqlite \
+sqlite3 ~/.pi-via-discord/pi-via-discord.sqlite \
   "delete from settings where key='pi_extension_isolation_strategy';"
-pi-discord start
+pi-via-discord start
 ```
 
 The probe takes ~15 seconds (per the `timeoutMs` default).
@@ -205,7 +205,7 @@ The probe takes ~15 seconds (per the `timeoutMs` default).
 
 ### Replies sit in the outbox and never reach Discord
 
-Open `pi-discord.sqlite` and look:
+Open `pi-via-discord.sqlite` and look:
 
 ```sql
 SELECT id, thread_id, kind, status, attempts, last_error FROM outbox WHERE status='pending';
@@ -235,15 +235,15 @@ in flight. Either stop doing that or accept the extra messages.
 
 | Where | What |
 |---|---|
-| stdout / stderr of `pi-discord start` | Boot summary, signal handling, fatal errors. |
-| `~/.pi-discord/logs/pi-discord.log` | Root bot log. Pino JSON lines, rotated at 16 MiB, kept 5 files. |
-| `~/.pi-discord/logs/<wsId>/<jobId>.log` | Per-job log for each pi child run. |
-| `~/.pi-discord/pi-discord.sqlite` (table `job_events`) | Structured audit per job — `queued`, `rpc_ready`, `tool_call`, `approval_requested`, … |
+| stdout / stderr of `pi-via-discord start` | Boot summary, signal handling, fatal errors. |
+| `~/.pi-via-discord/logs/pi-via-discord.log` | Root bot log. Pino JSON lines, rotated at 16 MiB, kept 5 files. |
+| `~/.pi-via-discord/logs/<wsId>/<jobId>.log` | Per-job log for each pi child run. |
+| `~/.pi-via-discord/pi-via-discord.sqlite` (table `job_events`) | Structured audit per job — `queued`, `rpc_ready`, `tool_call`, `approval_requested`, … |
 
 To bump the log level temporarily:
 
 ```bash
-PI_DISCORD_LOG_LEVEL=debug pi-discord start
+PI_VIA_DISCORD_LOG_LEVEL=debug pi-via-discord start
 ```
 
 Logs are stream-redacted: keys matching `token`, `password`, `apiKey`,
@@ -256,11 +256,11 @@ disable the redactor.
 
 | Goal | Command |
 |---|---|
-| Clear pairing only (keep allowed guilds and collaborators) | `pi-discord reset-pair --confirm` |
-| Clear pairing + allowed guilds + collaborators | `pi-discord hard-reset --confirm` |
-| Force a re-pair to a different user | `pi-discord set-owner --user-id <new-snowflake> --force` |
-| Re-probe pi extension isolation | `sqlite3 ~/.pi-discord/pi-discord.sqlite "delete from settings where key='pi_extension_isolation_strategy';"` |
-| Drop everything for a clean re-install | Stop the bot, then `rm -rf ~/.pi-discord` |
+| Clear pairing only (keep allowed guilds and collaborators) | `pi-via-discord reset-pair --confirm` |
+| Clear pairing + allowed guilds + collaborators | `pi-via-discord hard-reset --confirm` |
+| Force a re-pair to a different user | `pi-via-discord set-owner --user-id <new-snowflake> --force` |
+| Re-probe pi extension isolation | `sqlite3 ~/.pi-via-discord/pi-via-discord.sqlite "delete from settings where key='pi_extension_isolation_strategy';"` |
+| Drop everything for a clean re-install | Stop the bot, then `rm -rf ~/.pi-via-discord` |
 
 After `hard-reset`, the bot returns to pairing wait mode on next start.
 
@@ -270,16 +270,16 @@ After `hard-reset`, the bot returns to pairing wait mode on next start.
 
 Include in the report:
 
-1. `pi-discord --version` output.
+1. `pi-via-discord --version` output.
 2. `pi --version` output (the pi child binary).
-3. The contents of `~/.pi-discord/logs/pi-discord.log` around the failure
+3. The contents of `~/.pi-via-discord/logs/pi-via-discord.log` around the failure
    (the redactor has already scrubbed secrets).
 4. The relevant `job_events` rows if it's a job-level issue:
    ```
-   sqlite3 ~/.pi-discord/pi-discord.sqlite \
+   sqlite3 ~/.pi-via-discord/pi-via-discord.sqlite \
      "select kind, payload_json, created_at from job_events where job_id='<jobId>' order by id;"
    ```
 5. Your OS and Node version.
 
-Do **not** attach the full `pi-discord.sqlite` — it may contain message
+Do **not** attach the full `pi-via-discord.sqlite` — it may contain message
 content the operator hasn't shared elsewhere.

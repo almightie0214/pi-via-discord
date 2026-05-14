@@ -193,7 +193,7 @@ async spawnChild(opts: SpawnOptions): Promise<ManagedChild> {
   // 2. opts.command 절대 경로화 (resolvePiBinary 결과 받은 경우 이미 절대)
   // 3. buildChildEnv로 env 최종화
   // 4. POSIX: execa(command, args, { shell:false, detached:true, cleanup:false, forceKillAfterDelay:false })
-  // 5. Windows: create control named pipe, write WinSupervisorSpawnSpec JSON, spawn pi-discord-win-supervisor.exe,
+  // 5. Windows: create control named pipe, write WinSupervisorSpawnSpec JSON, spawn pi-via-discord-win-supervisor.exe,
   //    wait for ready frame, and expose supervisor-proxied child stdio as ManagedChild stdio
   // 6. POSIX: pgid = child.pid 기록
   //    Windows: WinSupervisorHandle(supervisorPid, childPid, controlPipeName, jobName) 기록
@@ -211,7 +211,7 @@ async spawnChild(opts: SpawnOptions): Promise<ManagedChild> {
 **Windows detail**:
 
 - Windows는 process tree 단위 kill을 Win32 Job Object supervisor로 구현한다. `taskkill`은 정상 경로가 아니다.
-- parent Node process는 bundled `pi-discord-win-supervisor.exe`를 직접 spawn한다. supervisor가 실제 pi child를 spawn하고 Job Object에 assign한다.
+- parent Node process는 bundled `pi-via-discord-win-supervisor.exe`를 직접 spawn한다. supervisor가 실제 pi child를 spawn하고 Job Object에 assign한다.
 - supervisor는 `JOB_OBJECT_LIMIT_KILL_ON_JOB_CLOSE`를 설정한다. cancel/timeout/recovery 시 parent가 supervisor에게 stop 명령을 보내고, deadline 초과 시 supervisor process를 종료하여 Job handle close를 유도한다.
 - parent crash 시에도 supervisor는 parent liveness monitor를 통해 parent pipe EOF를 감지하고 Job handle을 close한다. 이 경로가 child-of-child cleanup의 핵심 보장이다.
 - `ManagedChild.pid`는 논리 child인 pi process PID다. `ManagedChild.stdout/stderr/stdin`은 supervisor가 pi child로 proxy한 stream이다. `ManagedChild.exit`은 supervisor가 보고한 child exit 결과를 따른다.
@@ -226,7 +226,7 @@ Windows supervisor는 구현 선택지가 아니라 필수 산출물이다. 구�
 ```txt
 packages/platform/native/win-supervisor/
   go.mod                                # Go native helper module. Rust/Cargo는 사용하지 않는다.
-  cmd/pi-discord-win-supervisor/main.go
+  cmd/pi-via-discord-win-supervisor/main.go
   internal/protocol/*.go
   internal/winjob/*_windows.go
   README.md
@@ -238,7 +238,7 @@ Native supervisor 구현 언어는 Go로 확정한다. 이유는 Windows 전용 
 
 ```powershell
 cd packages/platform/native/win-supervisor
-go build -trimpath -ldflags "-s -w" -o ../../dist/win32-x64/pi-discord-win-supervisor.exe ./cmd/pi-discord-win-supervisor
+go build -trimpath -ldflags "-s -w" -o ../../dist/win32-x64/pi-via-discord-win-supervisor.exe ./cmd/pi-via-discord-win-supervisor
 ```
 
 - CI는 Windows runner에서 위 명령으로 supervisor를 빌드한다. Cross-compile은 release optimization일 뿐 acceptance requirement가 아니다.
@@ -249,19 +249,19 @@ go build -trimpath -ldflags "-s -w" -o ../../dist/win32-x64/pi-discord-win-super
 **Invocation**:
 
 ```txt
-pi-discord-win-supervisor.exe --spec-file <absolute-json-file> --control-pipe <pipe-name>
+pi-via-discord-win-supervisor.exe --spec-file <absolute-json-file> --control-pipe <pipe-name>
 ```
 
-`--spec-file`을 쓰는 이유는 Windows command line length/quoting/env escaping 문제를 피하기 위해서다. parent는 `%TEMP%\pi-discord\supervisor-specs\<uuid>.json`에 owner-only ACL로 spec을 작성하고, supervisor가 spec parse 성공 후 파일을 삭제한다. 삭제 실패는 warning log이며 job 실패 사유가 아니다.
+`--spec-file`을 쓰는 이유는 Windows command line length/quoting/env escaping 문제를 피하기 위해서다. parent는 `%TEMP%\pi-via-discord\supervisor-specs\<uuid>.json`에 owner-only ACL로 spec을 작성하고, supervisor가 spec parse 성공 후 파일을 삭제한다. 삭제 실패는 warning log이며 job 실패 사유가 아니다.
 
-`--control-pipe`는 parent가 미리 생성한 Windows named pipe다. Node 구현은 `net.createServer()`와 pipe path `\\.\pipe\pi-discord-<uuid>`를 사용한다. supervisor는 process 시작 직후 이 pipe에 client로 connect하고, ready/error/exit frame과 stop command를 모두 이 pipe의 NDJSON protocol로 교환한다.
+`--control-pipe`는 parent가 미리 생성한 Windows named pipe다. Node 구현은 `net.createServer()`와 pipe path `\\.\pipe\pi-via-discord-<uuid>`를 사용한다. supervisor는 process 시작 직후 이 pipe에 client로 connect하고, ready/error/exit frame과 stop command를 모두 이 pipe의 NDJSON protocol로 교환한다.
 
 **Spawn spec JSON**:
 
 ```typescript
 interface WinSupervisorSpawnSpec {
   protocolVersion: 1;
-  jobName: string;                 // pi-discord:<workspaceId>:<jobId>
+  jobName: string;                 // pi-via-discord:<workspaceId>:<jobId>
   command: string;                 // absolute executable path
   args: string[];
   cwd: string;
@@ -761,13 +761,13 @@ buildChildEnv(opts: BuildEnvOptions): NodeJS.ProcessEnv {
     }
   }
   
-  // pi-discord 명시 inject. 호출자가 sanitize한 값만 넣어야 한다.
+  // pi-via-discord 명시 inject. 호출자가 sanitize한 값만 넣어야 한다.
   Object.assign(out, opts.inject);
 
   // Defense-in-depth: final env에 secret-like key가 실수로 들어오면 제거한다.
   // provider key 전달은 §07의 explicit allow 두 단계(providerEnvAllow + childEnvExtraAllow)를 통과해야 한다.
   for (const key of Object.keys(out)) {
-    if (/^(DISCORD_|PI_DISCORD_SECRET|.*(?:TOKEN|PASSWORD|SECRET|API_KEY).*)$/i.test(key) && !key.startsWith("PI_DISCORD_")) {
+    if (/^(DISCORD_|PI_VIA_DISCORD_SECRET|.*(?:TOKEN|PASSWORD|SECRET|API_KEY).*)$/i.test(key) && !key.startsWith("PI_VIA_DISCORD_")) {
       delete out[key];
     }
   }
@@ -814,7 +814,7 @@ async retryIO<T>(op: () => Promise<T>, opts?: RetryIOOptions): Promise<T> {
 
 - `execa@^9` (subprocess spawn).
 - `node:fs/promises`, `node:os`, `node:path` (built-in).
-- Windows 전용 bundled supervisor: `packages/platform/native/win-supervisor/`의 Go source에서 빌드 산출물을 생성한다. Release package는 prebuilt `pi-discord-win-supervisor.exe`를 포함해야 한다. 개발 환경에서 prebuilt binary가 없으면 Windows에서만 `go build`로 생성할 수 있고, Go toolchain도 없으면 startup fail-closed 한다.
+- Windows 전용 bundled supervisor: `packages/platform/native/win-supervisor/`의 Go source에서 빌드 산출물을 생성한다. Release package는 prebuilt `pi-via-discord-win-supervisor.exe`를 포함해야 한다. 개발 환경에서 prebuilt binary가 없으면 Windows에서만 `go build`로 생성할 수 있고, Go toolchain도 없으면 startup fail-closed 한다.
 - `taskkill`은 emergency fallback/diagnostic 용도이며 정상 kill 경로가 아니다.
 
 ## 6. 에러 처리

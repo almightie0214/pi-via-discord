@@ -3,15 +3,15 @@ import { tmpdir } from "node:os";
 import path from "node:path";
 import { setTimeout as sleep } from "node:timers/promises";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
-import type { Config } from "@pi-discord/config";
-import { createNoopLogger } from "@pi-discord/observability";
+import type { Config } from "@pi-via-discord/config";
+import { createNoopLogger } from "@pi-via-discord/observability";
 import {
   type Database,
   MIGRATIONS_DIR,
   createSettingsAuditRepo,
   openDatabase,
   runMigrations,
-} from "@pi-discord/storage";
+} from "@pi-via-discord/storage";
 import {
   AlreadyPaired,
   InvalidGuildId,
@@ -25,7 +25,7 @@ function makeConfig(overrides: Partial<Config["pairing"]> = {}): Config {
   return {
     discord: { token: "test", applicationId: "111111111111111111" },
     pi: {},
-    paths: { home: "/tmp/.pi-discord" },
+    paths: { home: "/tmp/.pi-via-discord" },
     pairing: {
       autoEnrollFirstGuild: false,
       allowDmCode: true,
@@ -40,7 +40,7 @@ function makeConfig(overrides: Partial<Config["pairing"]> = {}): Config {
 }
 
 async function makeHandle(): Promise<{ db: Database; dir: string; cleanup: () => Promise<void> }> {
-  const dir = await mkdtemp(path.join(tmpdir(), "pi-discord-pairing-"));
+  const dir = await mkdtemp(path.join(tmpdir(), "pi-via-discord-pairing-"));
   const dbPath = path.join(dir, "test.sqlite");
   const db = await openDatabase({ path: dbPath });
   await runMigrations({ db, migrationsDir: MIGRATIONS_DIR, backupBeforeApply: false });

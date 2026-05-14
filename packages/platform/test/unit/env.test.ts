@@ -48,15 +48,15 @@ describe("buildChildEnv — secret-key BLOCK invariant", () => {
     expect(env.DISCORD_APPLICATION_ID).toBe("123456789012345678");
   });
 
-  it("preserves PI_DISCORD_-prefixed keys (parent-injected runtime hints)", () => {
+  it("preserves PI_VIA_DISCORD_-prefixed keys (parent-injected runtime hints)", () => {
     const adapter = createAdapter("linux");
     const env = adapter.buildChildEnv({
       baseEnv: {} as NodeJS.ProcessEnv,
-      inject: { PI_DISCORD_HOME: "/home/foo/.pi-discord" },
+      inject: { PI_VIA_DISCORD_HOME: "/home/foo/.pi-via-discord" },
       preservePath: false,
       injectLocale: false,
     });
-    expect(env.PI_DISCORD_HOME).toBe("/home/foo/.pi-discord");
+    expect(env.PI_VIA_DISCORD_HOME).toBe("/home/foo/.pi-via-discord");
   });
 });
 

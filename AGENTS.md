@@ -1,4 +1,4 @@
-# pi-discord agent context
+# pi-via-discord agent context
 
 This repository implements a Discord bot for the pi coding agent.
 
@@ -7,7 +7,7 @@ This repository implements a Discord bot for the pi coding agent.
 - Always read `docs/00-overview.md` first.
 - For each task, find the matching spec under `docs/` and read its §1~§5 before coding.
 - Use `npm run typecheck` and `npm run check` after every file change.
-- Never write to `.pi-discord/` directories — that's runtime state.
+- Never write to `.pi-via-discord/` directories — that's runtime state.
 - Tests use vitest. Run `npm test -- --reporter=verbose` for output.
 
 ## Source of truth

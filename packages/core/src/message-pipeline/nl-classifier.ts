@@ -1,4 +1,4 @@
-import type { Config } from "@pi-discord/config";
+import type { Config } from "@pi-via-discord/config";
 import type { Lane, NLClassification, NLCommandAlias, NLFallback, NLReason } from "./types.js";
 
 export interface NLPattern {

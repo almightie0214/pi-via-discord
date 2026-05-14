@@ -73,7 +73,7 @@ export interface LoggerOptions {
   rotationSize?: number;
   /** rotation 보관 개수. default 5. */
   rotationFiles?: number;
-  /** root level. 환경변수 PI_DISCORD_LOG_LEVEL이 우선. */
+  /** root level. 환경변수 PI_VIA_DISCORD_LOG_LEVEL이 우선. */
   level?: LogLevel;
   /** dev/test 시 pretty print. */
   pretty?: boolean;
@@ -120,7 +120,7 @@ export function createJobLogger(opts: {
   parent: Logger;
   jobId: string;
   workspaceId: string;
-  logDir: string;          // ~/.pi-discord/logs/jobs/
+  logDir: string;          // ~/.pi-via-discord/logs/jobs/
   sizeCapMb?: number;      // default 50
   ringBufferOnOverflow?: boolean;  // default true
 }): JobLogger;
@@ -337,7 +337,7 @@ export function buildInfoSnapshot(opts: {
 ### 3.2 Log root 디렉토리 구조
 
 ```
-~/.pi-discord/logs/
+~/.pi-via-discord/logs/
 ├─ main.log                        # current
 ├─ main.log.1
 ├─ main.log.2                      # rotated
@@ -399,11 +399,11 @@ recovery.stage_duration_ms            labels: stage
 ```typescript
 import pino from "pino";
 import { pipeline } from "node:stream/promises";
-import { createStreamRedactor } from "@pi-discord/redaction";
+import { createStreamRedactor } from "@pi-via-discord/redaction";
 import { createRollingFileStream } from "./rolling-file-stream";
 
 export function createRootLogger(opts: LoggerOptions): Logger {
-  const level = process.env.PI_DISCORD_LOG_LEVEL as LogLevel | undefined ?? opts.level ?? "info";
+  const level = process.env.PI_VIA_DISCORD_LOG_LEVEL as LogLevel | undefined ?? opts.level ?? "info";
   
   // 1) base file stream with deterministic size rotation
   const fileStream = createRollingFileStream({
@@ -714,7 +714,7 @@ const logger = pino({
     paths: [
       "token", "DISCORD_TOKEN", "*.token", "*.password", "*.apiKey",
       "headers.authorization", "headers.cookie",
-      "*.PI_DISCORD_*_KEY",
+      "*.PI_VIA_DISCORD_*_KEY",
     ],
     censor: "[REDACTED:key]",
   },
@@ -726,8 +726,8 @@ const logger = pino({
 
 - `pino@^9` — base logger.
 - internal `RollingFileStream` — Node `fs` 기반 size rotation. 외부 rotation package 없음.
-- `@pi-discord/redaction` — stream redactor.
-- 내부: `@pi-discord/types`, `@pi-discord/config`, `@pi-discord/storage`.
+- `@pi-via-discord/redaction` — stream redactor.
+- 내부: `@pi-via-discord/types`, `@pi-via-discord/config`, `@pi-via-discord/storage`.
 
 dev:
 

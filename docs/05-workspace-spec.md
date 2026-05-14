@@ -1176,11 +1176,11 @@ markOrphaned(threadId: string, reason: "thread_deleted" | "no_permission", conte
 
 ## 5. 외부 의존성
 
-- `@pi-discord/storage` — WorkspaceRepo, ProjectRepo, JobRepo, OutboxRepo, AuditContext.
-- `@pi-discord/platform` — PlatformAdapter.
-- `@pi-discord/git` — GitService, WorktreeService, HookManager.
-- `@pi-discord/observability` — Logger.
-- `@pi-discord/config` — Config.
+- `@pi-via-discord/storage` — WorkspaceRepo, ProjectRepo, JobRepo, OutboxRepo, AuditContext.
+- `@pi-via-discord/platform` — PlatformAdapter.
+- `@pi-via-discord/git` — GitService, WorktreeService, HookManager.
+- `@pi-via-discord/observability` — Logger.
+- `@pi-via-discord/config` — Config.
 - 내부: `OutboxService` (§09에서 정의).
 - npm: `ulid`, `node:fs/promises`.
 

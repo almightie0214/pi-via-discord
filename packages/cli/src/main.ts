@@ -1,11 +1,11 @@
 import process from "node:process";
-import { type Config, ConfigError, loadConfigFromEnv } from "@pi-discord/config";
+import { type Config, ConfigError, loadConfigFromEnv } from "@pi-via-discord/config";
 import {
   type CollaboratorRole,
   type OwnerCliCommand,
   type OwnerCliResult,
   runOwnerCli,
-} from "@pi-discord/core";
+} from "@pi-via-discord/core";
 import {
   SPEC_SLASH_COMMANDS,
   createDiscordClient,
@@ -13,14 +13,14 @@ import {
   createMessageDispatcher,
   createOutboxSender,
   createThreadDispatcher,
-} from "@pi-discord/discord";
+} from "@pi-via-discord/discord";
 import {
   BaseError,
   INVARIANT_EXIT_CODE,
   InvariantViolation,
   PermanentError,
   UserDataError,
-} from "@pi-discord/types";
+} from "@pi-via-discord/types";
 import { type BootContext, bootstrap } from "./bootstrap.js";
 
 export async function main(argv: readonly string[]): Promise<number> {
@@ -66,7 +66,7 @@ async function startCommand(): Promise<number> {
     return renderError(err);
   }
 
-  process.stdout.write("pi-discord start: configuration validated\n");
+  process.stdout.write("pi-via-discord start: configuration validated\n");
   process.stdout.write(`  paths.home:            ${config.paths.home}\n`);
   process.stdout.write(`  discord.applicationId: ${config.discord.applicationId}\n`);
 
@@ -76,7 +76,7 @@ async function startCommand(): Promise<number> {
   //    logger isn't built until bootstrap. We pass a mutable shim whose
   //    methods forward to the real logger once bootstrap finishes — so
   //    early wrapper logs (slash command registration, gateway connect,
-  //    etc.) land in pi-discord.log instead of disappearing into stdout.
+  //    etc.) land in pi-via-discord.log instead of disappearing into stdout.
   let boot: BootContext;
   const loggerShim = createMutableLoggerShim();
   const wrapper = createDiscordClient({
@@ -100,7 +100,7 @@ async function startCommand(): Promise<number> {
   }
   // Wire the wrapper's logger to the real file logger now that bootstrap
   // has built it. From here on, wrapper-emitted messages (gateway events,
-  // send retries, etc.) reach pi-discord.log instead of stdout-only.
+  // send retries, etc.) reach pi-via-discord.log instead of stdout-only.
   loggerShim.setTarget(boot.services.logger);
 
   // 2) Wire MessageDispatcher (Discord gateway → MessagePipeline) and start.
@@ -127,7 +127,7 @@ async function startCommand(): Promise<number> {
   //     get the same cleanup path as live deletes.
   void (async () => {
     try {
-      const { createWorkspaceRepo } = await import("@pi-discord/storage");
+      const { createWorkspaceRepo } = await import("@pi-via-discord/storage");
       const repo = createWorkspaceRepo(boot.services.db);
       const active = repo.listByStatus("active");
       let cleaned = 0;
@@ -216,7 +216,7 @@ async function startCommand(): Promise<number> {
     process.stdout.write(
       [
         "",
-        "pi-discord ready=false — pairing wait mode.",
+        "pi-via-discord ready=false — pairing wait mode.",
         "",
         "  ┌─────────────────────────────────────────────────────────┐",
         `  │  Pair code:  ${code.padEnd(43)}│`,
@@ -226,12 +226,12 @@ async function startCommand(): Promise<number> {
         "  In Discord, DM this bot:",
         `      /pair code:${code}`,
         "",
-        "  Or skip the dance — stop the bot, set PI_DISCORD_OWNER_USER_ID, restart.",
+        "  Or skip the dance — stop the bot, set PI_VIA_DISCORD_OWNER_USER_ID, restart.",
         "",
       ].join("\n"),
     );
   } else {
-    process.stdout.write("pi-discord ready=true.\n");
+    process.stdout.write("pi-via-discord ready=true.\n");
   }
 
   // Park the process; the only way out is a signal.
@@ -240,7 +240,7 @@ async function startCommand(): Promise<number> {
     async function onSignal(name: "SIGINT" | "SIGTERM"): Promise<void> {
       if (exiting) return;
       exiting = true;
-      process.stdout.write(`\npi-discord ${name} received — shutting down.\n`);
+      process.stdout.write(`\npi-via-discord ${name} received — shutting down.\n`);
       try {
         interactionDispatcher.stop();
         await outboxSender.stop();
@@ -375,7 +375,7 @@ function renderError(err: unknown): number {
 function printUsage(): void {
   process.stdout.write(
     [
-      "Usage: pi-discord <command> [options]",
+      "Usage: pi-via-discord <command> [options]",
       "",
       "Commands:",
       "  start                                       Connect to Discord, run recovery, drain outbox.",
@@ -395,15 +395,15 @@ function printUsage(): void {
       "Environment:",
       "  DISCORD_TOKEN              Discord bot token (required).",
       "  DISCORD_APPLICATION_ID     Application snowflake (required).",
-      "  PI_DISCORD_OWNER_USER_ID   Optional owner snowflake.",
-      "  PI_DISCORD_HOME            Runtime data directory (default ~/.pi-discord).",
+      "  PI_VIA_DISCORD_OWNER_USER_ID   Optional owner snowflake.",
+      "  PI_VIA_DISCORD_HOME            Runtime data directory (default ~/.pi-via-discord).",
       "",
     ].join("\n"),
   );
 }
 
 function printVersion(): void {
-  process.stdout.write("pi-discord 0.0.0\n");
+  process.stdout.write("pi-via-discord 0.0.0\n");
 }
 
 /**
@@ -417,13 +417,13 @@ function printVersion(): void {
  */
 function createMutableLoggerShim(): {
   logger: { trace: Function; debug: Function; info: Function; warn: Function; error: Function };
-  setTarget(real: import("@pi-discord/observability").Logger): void;
+  setTarget(real: import("@pi-via-discord/observability").Logger): void;
 } {
   type Method = "trace" | "debug" | "info" | "warn" | "error";
   // biome-ignore lint/suspicious/noExplicitAny: pino-shaped log args
   type Args = readonly any[];
   const buffered: Array<{ method: Method; args: Args }> = [];
-  let target: import("@pi-discord/observability").Logger | null = null;
+  let target: import("@pi-via-discord/observability").Logger | null = null;
   const proxy = (method: Method) => {
     return (...args: Args) => {
       if (target !== null) {

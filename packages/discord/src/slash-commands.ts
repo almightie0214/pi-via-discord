@@ -52,7 +52,7 @@ export const SPEC_SLASH_COMMANDS: readonly SlashCommandDefinition[] = [
   // ── /info ──────────────────────────
   {
     name: "info",
-    description: "Show pi-discord status",
+    description: "Show pi-via-discord status",
     dmPermission: false,
   },
 

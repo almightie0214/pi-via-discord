@@ -1153,10 +1153,10 @@ ReplyRenderer는 다음 system notice template도 렌더링해야 한다. 실제
 
 ## 5. 외부 의존성
 
-- `@pi-discord/storage` — OutboxRepo.
-- `@pi-discord/redaction` — redactString.
-- `@pi-discord/observability` — Logger, MetricsRegistry.
-- `@pi-discord/config` — Config.
+- `@pi-via-discord/storage` — OutboxRepo.
+- `@pi-via-discord/redaction` — redactString.
+- `@pi-via-discord/observability` — Logger, MetricsRegistry.
+- `@pi-via-discord/config` — Config.
 - 내부: JobRepo, WorkspaceRepo.
 - npm: 없음 (Node 내장만).
 

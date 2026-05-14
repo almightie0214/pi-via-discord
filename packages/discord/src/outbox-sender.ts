@@ -15,9 +15,9 @@
 // primary edit). M12 P7 may add per-thread concurrency once the sandbox
 // confirms the safety of out-of-order edits.
 
-import type { Config } from "@pi-discord/config";
-import type { OutboxRow, OutboxService } from "@pi-discord/core";
-import type { Logger, MetricsRegistry } from "@pi-discord/observability";
+import type { Config } from "@pi-via-discord/config";
+import type { OutboxRow, OutboxService } from "@pi-via-discord/core";
+import type { Logger, MetricsRegistry } from "@pi-via-discord/observability";
 import type { OutboxButton, OutboxSenderPort } from "./discord-client.js";
 
 export interface OutboxSenderOptions {

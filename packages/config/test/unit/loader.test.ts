@@ -16,7 +16,7 @@ describe("loadConfigFromEnv", () => {
     expect(config.discord.applicationId).toBe("123456789012345678");
     expect(config.discord.ownerUserId).toBeUndefined();
     expect(config.pi.command).toBeUndefined();
-    expect(config.paths.home).toMatch(/[/\\]\.pi-discord$/);
+    expect(config.paths.home).toMatch(/[/\\]\.pi-via-discord$/);
   });
 
   it("throws ConfigError when DISCORD_TOKEN is missing", () => {
@@ -61,18 +61,18 @@ describe("loadConfigFromEnv", () => {
       env: {
         DISCORD_TOKEN: "x",
         DISCORD_APPLICATION_ID: "123456789012345678",
-        PI_DISCORD_OWNER_USER_ID: "987654321098765432",
+        PI_VIA_DISCORD_OWNER_USER_ID: "987654321098765432",
       },
     });
     expect(config.discord.ownerUserId).toBe("987654321098765432");
   });
 
-  it("accepts PI_DISCORD_HOME override", () => {
+  it("accepts PI_VIA_DISCORD_HOME override", () => {
     const config = loadConfigFromEnv({
       env: {
         DISCORD_TOKEN: "x",
         DISCORD_APPLICATION_ID: "123456789012345678",
-        PI_DISCORD_HOME: "/custom/home",
+        PI_VIA_DISCORD_HOME: "/custom/home",
       },
     });
     expect(config.paths.home).toBe("/custom/home");
@@ -84,7 +84,7 @@ describe("loadConfigFromEnv", () => {
         env: {
           DISCORD_TOKEN: "x",
           DISCORD_APPLICATION_ID: "123456789012345678",
-          PI_DISCORD_OWNER_USER_ID: "abc",
+          PI_VIA_DISCORD_OWNER_USER_ID: "abc",
         },
       }),
     ).toThrow(ConfigError);
@@ -94,7 +94,7 @@ describe("loadConfigFromEnv", () => {
 describe("loadConfigFromEnv — .env file support", () => {
   let dir: string;
   beforeEach(() => {
-    dir = mkdtempSync(path.join(tmpdir(), "pi-discord-env-"));
+    dir = mkdtempSync(path.join(tmpdir(), "pi-via-discord-env-"));
   });
   afterEach(() => {
     // tmp cleanup is best-effort.
@@ -105,11 +105,11 @@ describe("loadConfigFromEnv — .env file support", () => {
     writeFileSync(
       envFile,
       [
-        "# pi-discord config",
+        "# pi-via-discord config",
         'DISCORD_TOKEN="from-dotenv-token"',
         "DISCORD_APPLICATION_ID=123456789012345678",
         "",
-        "PI_DISCORD_OWNER_USER_ID=999999999999999999",
+        "PI_VIA_DISCORD_OWNER_USER_ID=999999999999999999",
       ].join("\n"),
       "utf8",
     );

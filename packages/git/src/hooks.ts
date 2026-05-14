@@ -1,6 +1,6 @@
 import * as fsp from "node:fs/promises";
 import * as path from "node:path";
-import type { Logger } from "@pi-discord/observability";
+import type { Logger } from "@pi-via-discord/observability";
 import { execa } from "execa";
 import type {
   ExistingHookInfo,
@@ -18,8 +18,8 @@ export interface CreateHookManagerOptions {
   readonly logger: Logger;
 }
 
-const HOOK_MARKER_REGEX = /^#\s*pi-discord-managed-hook v(\d+)/m;
-const HOOK_WRAPPER_MARKER = "pi-discord-managed-hook v1 (wrapper)";
+const HOOK_MARKER_REGEX = /^#\s*pi-via-discord-managed-hook v(\d+)/m;
+const HOOK_WRAPPER_MARKER = "pi-via-discord-managed-hook v1 (wrapper)";
 const GIT_COMMON_DIR_TIMEOUT_MS = 5_000;
 
 interface ManagedHookInfo {
@@ -54,11 +54,11 @@ function renderManagedHook(opts: {
   workspaceId: string;
 }): string {
   return `#!/usr/bin/env sh
-# pi-discord-managed-hook v1
+# pi-via-discord-managed-hook v1
 # Hook: ${opts.hookName}
 # Workspace: ${opts.workspaceId}
 # Generated: ${new Date().toISOString()}
-# Do not edit. Remove via \`pi-discord uninstall-hooks\`.
+# Do not edit. Remove via \`pi-via-discord uninstall-hooks\`.
 
 exec "${opts.hookBin}" hook ${opts.hookName} --workspace ${opts.workspaceId} "$@"
 `;
@@ -71,11 +71,11 @@ function renderWrapperHook(opts: {
   wrappedPath: string;
 }): string {
   return `#!/usr/bin/env sh
-# pi-discord-managed-hook v1 (wrapper)
+# pi-via-discord-managed-hook v1 (wrapper)
 # Hook: ${opts.hookName}
 # Workspace: ${opts.workspaceId}
 # Wrapping user hook at: ${opts.wrappedPath}
-# Do not edit. Remove via \`pi-discord uninstall-hooks\`.
+# Do not edit. Remove via \`pi-via-discord uninstall-hooks\`.
 
 "${opts.hookBin}" hook ${opts.hookName} --workspace ${opts.workspaceId} "$@" || exit $?
 
@@ -134,7 +134,7 @@ async function backupExistingHook(
   hookPath: string,
   backupDir: string | undefined,
 ): Promise<string> {
-  const dir = backupDir ?? path.join(path.dirname(hookPath), ".pi-discord-backup");
+  const dir = backupDir ?? path.join(path.dirname(hookPath), ".pi-via-discord-backup");
   await fsp.mkdir(dir, { recursive: true });
   const ts = new Date().toISOString().replace(/[:.]/g, "-");
   const dst = path.join(dir, `${path.basename(hookPath)}.${ts}`);

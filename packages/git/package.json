@@ -1,5 +1,5 @@
 {
-  "name": "@pi-discord/git",
+  "name": "@pi-via-discord/git",
   "version": "0.0.0",
   "private": true,
   "type": "module",
@@ -20,9 +20,9 @@
     "typecheck": "tsc --noEmit"
   },
   "dependencies": {
-    "@pi-discord/observability": "*",
-    "@pi-discord/platform": "*",
-    "@pi-discord/types": "*",
+    "@pi-via-discord/observability": "*",
+    "@pi-via-discord/platform": "*",
+    "@pi-via-discord/types": "*",
     "execa": "^9.5.0",
     "minimatch": "^10.2.5"
   }

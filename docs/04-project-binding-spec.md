@@ -237,7 +237,7 @@ projects
 
 - 기존 row가 `unbound` 상태라면 그 row를 update해서 `active`로 전이한다.
 - 기존 row가 `active` 상태라면 `channel_already_bound` 거절 (먼저 unbind 필요).
-- 기존 row가 `deleted` 상태라면 fail-closed로 거절한다. `deleted`는 감사 보존용 terminal state이며 동일 `(guild_id, channel_id)` 재사용을 허용하지 않는다. 재사용이 필요하면 운영자가 `pi-discord admin project purge <projectId>`를 로컬 CLI에서 실행해 감사 export를 만든 뒤 hard-delete한다.
+- 기존 row가 `deleted` 상태라면 fail-closed로 거절한다. `deleted`는 감사 보존용 terminal state이며 동일 `(guild_id, channel_id)` 재사용을 허용하지 않는다. 재사용이 필요하면 운영자가 `pi-via-discord admin project purge <projectId>`를 로컬 CLI에서 실행해 감사 export를 만든 뒤 hard-delete한다.
 
 ### 3.2 repo_path 정규화
 
@@ -876,11 +876,11 @@ async function handleProjectBind(interaction, services) {
 
 ## 5. 외부 의존성
 
-- `@pi-discord/storage` — Database, ProjectRepo, WorkspaceRepo, JobRepo, AuditContext.
-- `@pi-discord/platform` — normalizeRepoPath, retryIO.
-- `@pi-discord/git` — GitService (repo detection, status, integrity check 등).
-- `@pi-discord/observability` — Logger.
-- `@pi-discord/config` — Config.
+- `@pi-via-discord/storage` — Database, ProjectRepo, WorkspaceRepo, JobRepo, AuditContext.
+- `@pi-via-discord/platform` — normalizeRepoPath, retryIO.
+- `@pi-via-discord/git` — GitService (repo detection, status, integrity check 등).
+- `@pi-via-discord/observability` — Logger.
+- `@pi-via-discord/config` — Config.
 - `node:fs/promises`, `node:path`.
 
 이 spec은 `execa`를 직접 의존하지 않는다. 모든 git command 실행은 §11 `GitService`로 위임한다.

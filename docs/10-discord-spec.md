@@ -462,7 +462,7 @@ export function createSlashCommandRegistry(opts): SlashCommandRegistry {
         // ── /info ──────────────────────────
         {
           name: "info",
-          description: "Show pi-discord status",
+          description: "Show pi-via-discord status",
           dmPermission: false,
         },
         
@@ -720,7 +720,7 @@ export function createSlashCommandRegistry(opts): SlashCommandRegistry {
       try {
         if (previousGlobalHash !== globalHash) {
           const builtGlobal = globalDefs.map(toDiscordJsCommand);
-          // global command set은 전체 global command set을 대체하므로 pi-discord가 관리하는 global command는 /pair만 둔다.
+          // global command set은 전체 global command set을 대체하므로 pi-via-discord가 관리하는 global command는 /pair만 둔다.
           await client.raw.application!.commands.set(builtGlobal);
           registered = true;
         }
@@ -1382,7 +1382,7 @@ async function createThread(opts: {
     const post = await (parent as any).threads.create({
       name: opts.name,
       autoArchiveDuration: opts.autoArchiveMinutes,
-      message: { content: "Workspace started by pi-discord." },
+      message: { content: "Workspace started by pi-via-discord." },
     });
     return { threadId: post.id, threadName: post.name };
   }
@@ -1472,9 +1472,9 @@ private async handleGuildDelete(guild: any): Promise<void> {
 
 - `discord.js@^14`
 - `@discordjs/builders`, `@discordjs/rest` (discord.js 14에 포함)
-- `@pi-discord/storage` — SettingsRepo, OutboxRepo, AuditContext.
-- `@pi-discord/config` — Config.
-- `@pi-discord/observability` — Logger, MetricsRegistry.
+- `@pi-via-discord/storage` — SettingsRepo, OutboxRepo, AuditContext.
+- `@pi-via-discord/config` — Config.
+- `@pi-via-discord/observability` — Logger, MetricsRegistry.
 - 내부: PairingService, ProjectService, WorkspaceService, ApprovalService, JobDispatcher, OutboxService, ReplyRenderer, MessagePipeline.
 
 ## 6. 에러 처리

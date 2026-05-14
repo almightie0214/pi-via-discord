@@ -1,7 +1,7 @@
 import * as path from "node:path";
-import type { Config } from "@pi-discord/config";
-import type { Logger } from "@pi-discord/observability";
-import { type CompiledPatternSet, redactString } from "@pi-discord/redaction";
+import type { Config } from "@pi-via-discord/config";
+import type { Logger } from "@pi-via-discord/observability";
+import { type CompiledPatternSet, redactString } from "@pi-via-discord/redaction";
 import { AttachmentDownloadFailed } from "./errors.js";
 import type { AttachmentCategory, AttachmentDecision, IncomingAttachment } from "./types.js";
 

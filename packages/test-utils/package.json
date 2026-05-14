@@ -1,5 +1,5 @@
 {
-  "name": "@pi-discord/test-utils",
+  "name": "@pi-via-discord/test-utils",
   "version": "0.0.0",
   "private": true,
   "type": "module",
@@ -20,7 +20,7 @@
     "typecheck": "tsc --noEmit"
   },
   "dependencies": {
-    "@pi-discord/types": "*",
-    "@pi-discord/storage": "*"
+    "@pi-via-discord/types": "*",
+    "@pi-via-discord/storage": "*"
   }
 }

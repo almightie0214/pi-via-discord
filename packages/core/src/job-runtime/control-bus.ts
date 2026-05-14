@@ -1,8 +1,8 @@
 // docs/07-job-runtime-spec.md §4.11.
 
-import type { Logger } from "@pi-discord/observability";
-import type { Database, JobRepo, OutboxRepo, WorkspaceRow } from "@pi-discord/storage";
-import { createJobRepo, createOutboxRepo } from "@pi-discord/storage";
+import type { Logger } from "@pi-via-discord/observability";
+import type { Database, JobRepo, OutboxRepo, WorkspaceRow } from "@pi-via-discord/storage";
+import { createJobRepo, createOutboxRepo } from "@pi-via-discord/storage";
 import type {
   FilteredMessage,
   IncomingMessage,

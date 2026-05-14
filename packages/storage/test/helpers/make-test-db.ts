@@ -16,7 +16,7 @@ export interface MakeTestDbOptions {
 }
 
 export async function makeTestDb(options: MakeTestDbOptions = {}): Promise<TestDb> {
-  const dir = await mkdtemp(path.join(tmpdir(), "pi-discord-test-"));
+  const dir = await mkdtemp(path.join(tmpdir(), "pi-via-discord-test-"));
   const dbPath = path.join(dir, "test.sqlite");
   const db = await openDatabase({ path: dbPath });
   if (options.skipMigrations !== true) {

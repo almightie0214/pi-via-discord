@@ -1,6 +1,6 @@
 # 99 — Decisions (ADR)
 
-이 문서는 pi-discord 구현 과정에서 박은 결정들을 ADR(Architecture Decision Record) 형식으로 기록한다. 각 ADR은 후행 결정의 근거가 되며, 변경 시 reviewer가 영향 범위를 추적할 수 있게 한다.
+이 문서는 pi-via-discord 구현 과정에서 박은 결정들을 ADR(Architecture Decision Record) 형식으로 기록한다. 각 ADR은 후행 결정의 근거가 되며, 변경 시 reviewer가 영향 범위를 추적할 수 있게 한다.
 
 ADR 상태:
 - `accepted` — 채택됨, 코드에 반영됨/될 예정
@@ -55,25 +55,25 @@ ADR 작성 규칙:
 
 **Status**: accepted — requires architecture update
 
-**Context**: 기존 설계서는 “사용자가 pi를 실행하면 pi-discord extension이 로드된다”는 모델로 작성됐다. 그러나 pi의 lifecycle은 prompt 단위 응답을 위한 것이고, Discord bot은 long-running 프로세스다. pi extension으로 동작하면 사용자가 pi를 종료할 때 bot도 죽고, pi의 `/clear`나 session 전환이 bot에 영향을 줄 수 있다.
+**Context**: 기존 설계서는 “사용자가 pi를 실행하면 pi-via-discord extension이 로드된다”는 모델로 작성됐다. 그러나 pi의 lifecycle은 prompt 단위 응답을 위한 것이고, Discord bot은 long-running 프로세스다. pi extension으로 동작하면 사용자가 pi를 종료할 때 bot도 죽고, pi의 `/clear`나 session 전환이 bot에 영향을 줄 수 있다.
 
 **Decision**:
 
-pi-discord는 **자체 별도 binary**(`pi-discord`)다.
+pi-via-discord는 **자체 별도 binary**(`pi-via-discord`)다.
 
 - `@earendil-works/pi-coding-agent`를 npm dependency로 import한다. 단, 주로 **type definitions와 일부 util** 용도이며 AgentSession을 in-process로 임베드하지 않는다.
 - 각 active workspace에 대해 `pi --mode rpc` **subprocess**를 spawn한다.
-- pi-discord parent와 pi child의 관계는 **두 개의 독립된 Node 프로세스**다.
+- pi-via-discord parent와 pi child의 관계는 **두 개의 독립된 Node 프로세스**다.
 - pi child binary는 PATH에서 찾는다. 사용자가 `npm i -g @earendil-works/pi-coding-agent` 또는 `pi.dev/install.sh`로 설치한 글로벌 binary를 사용한다. PATH miss 시 fallback은 ADR-013 참고.
 
 **Architecture update required**:
 
 이 결정은 상위 설계서의 실행 모델을 변경한다. 설계서와 spec에서 다음 표현을 갱신해야 한다.
 
-- `parent pi process` → `pi-discord parent process` 또는 `orchestrator process`
-- `pi-discord extension` → `pi-discord standalone orchestrator / CLI process`
-- 시작 명령 예시 `pi dev` → `pi-discord start` 또는 `pi discord start`
-- child-side self-disable invariant(기존 설계서 §17.7)는 의미가 사라진다. child는 pi 본체이며 pi-discord 코드를 로드하지 않는다.
+- `parent pi process` → `pi-via-discord parent process` 또는 `orchestrator process`
+- `pi-via-discord extension` → `pi-via-discord standalone orchestrator / CLI process`
+- 시작 명령 예시 `pi dev` → `pi-via-discord start` 또는 `pi discord start`
+- child-side self-disable invariant(기존 설계서 §17.7)는 의미가 사라진다. child는 pi 본체이며 pi-via-discord 코드를 로드하지 않는다.
 - child gateway invariant는 “child에 Discord secret이 전달되지 않고, child는 Discord client를 생성하지 않는다”로 재정의한다.
 - policy enforcement는 ADR-011/ADR-012의 policy extension injection을 통해 수행한다.
 
@@ -104,7 +104,7 @@ pi-discord는 **자체 별도 binary**(`pi-discord`)다.
 - `discord.js@^14`
 - 보조: `@discordjs/builders`, `@discordjs/rest`
 - intents: `Guilds`, `GuildMessages`, `MessageContent`, `DirectMessages`, optionally `GuildMembers`.
-- shard 사용 안 함 (pi-discord invariant per 설계서 §8.2).
+- shard 사용 안 함 (pi-via-discord invariant per 설계서 §8.2).
 
 **Consequences**:
 
@@ -186,7 +186,7 @@ transaction은 SQLite statement 묶음만 수행하고 즉시 종료한다. 외�
 
 **Windows supervisor integration**:
 
-Windows에서는 parent가 pi child를 직접 Job Object에 attach하지 않는다. `@pi-discord/platform`이 bundled `pi-discord-win-supervisor.exe`를 실행하고, supervisor가 Win32 Job Object 생성, child spawn, kill-on-close를 담당한다. Node 쪽 public `PlatformAdapter` 인터페이스는 POSIX와 동일하게 유지된다.
+Windows에서는 parent가 pi child를 직접 Job Object에 attach하지 않는다. `@pi-via-discord/platform`이 bundled `pi-via-discord-win-supervisor.exe`를 실행하고, supervisor가 Win32 Job Object 생성, child spawn, kill-on-close를 담당한다. Node 쪽 public `PlatformAdapter` 인터페이스는 POSIX와 동일하게 유지된다.
 
 **Alternatives considered**:
 
@@ -205,7 +205,7 @@ Windows에서는 parent가 pi child를 직접 Job Object에 attach하지 않는�
 
 - `pino@^9`
 - child logger로 component/workspace/job context 주입.
-- log root: `~/.pi-discord/logs/`.
+- log root: `~/.pi-via-discord/logs/`.
 - per-job 로그는 별도 pino instance 또는 dedicated writable stream으로 생성한다.
 - file rotation library는 ADR-017에서 결정했다.
 
@@ -261,7 +261,7 @@ Windows에서는 parent가 pi child를 직접 Job Object에 attach하지 않는�
 - `tsup@^8` — esbuild 기반, 빠른 빌드. `--dts`로 type declaration까지.
 - `tsx@^4` — dev runner (`tsx watch src/main.ts`).
 - 각 패키지 `package.json`의 build script: `tsup src/index.ts --format esm --dts --clean`.
-- bin 패키지(`@pi-discord/cli`)는 `tsup src/bin/pi-discord.ts --format esm --dts --clean` + `chmod +x dist/bin/pi-discord.js`.
+- bin 패키지(`@pi-via-discord/cli`)는 `tsup src/bin/pi-via-discord.ts --format esm --dts --clean` + `chmod +x dist/bin/pi-via-discord.js`.
 
 **Consequences**:
 
@@ -316,7 +316,7 @@ Windows에서는 parent가 pi child를 직접 Job Object에 attach하지 않는�
 **Validation boundary**:
 
 - config YAML: config loader에서 zod parse 후 readonly internal config로 변환.
-- Discord REST/Gateway payload: `@pi-discord/discord` entrypoint에서 필요한 selected fields만 zod parse.
+- Discord REST/Gateway payload: `@pi-via-discord/discord` entrypoint에서 필요한 selected fields만 zod parse.
 - SQLite rows: repository layer에서 row schema parse.
 - child pi RPC frames: parser boundary에서 zod parse.
 - env: startup 시 env schema parse.
@@ -344,8 +344,8 @@ Windows에서는 parent가 pi child를 직접 Job Object에 attach하지 않는�
 
 **Decision**:
 
-- pi-discord는 `pi-discord-policy.ts` extension을 자체 ship.
-- 위치: `packages/pi-runner/dist/extensions/pi-discord-policy.js` (build output).
+- pi-via-discord는 `pi-via-discord-policy.ts` extension을 자체 ship.
+- 위치: `packages/pi-runner/dist/extensions/pi-via-discord-policy.js` (build output).
 - child spawn 시 `--extension <absolute-path-to-this-file>` 옵션으로 inject.
 - 사용자의 `~/.pi/agent/extensions/`에 설치하지 않는다. 사용자 환경 오염 방지, child에만 적용.
 - 이 extension의 책임:
@@ -401,8 +401,8 @@ parent response:
 {"type":"extension_ui_response","id":"ui_42","value":true}
 ```
 
-- pi-discord parent는 child의 stdout에서 `extension_ui_request` frame을 만나면:
-  1. payload(`title`, `message`, etc.)를 pi-discord의 `ApprovalRequest`로 변환.
+- pi-via-discord parent는 child의 stdout에서 `extension_ui_request` frame을 만나면:
+  1. payload(`title`, `message`, etc.)를 pi-via-discord의 `ApprovalRequest`로 변환.
   2. Discord에 approval message 발신 (§09 reply renderer + §08 approval gate).
   3. owner 응답 또는 timeout 대기.
   4. `extension_ui_response` frame을 child stdin에 보냄.
@@ -436,7 +436,7 @@ parent response:
 
 **Status**: accepted
 
-**Context**: pi-discord가 child를 spawn할 때 `pi` binary를 어떻게 찾는가.
+**Context**: pi-via-discord가 child를 spawn할 때 `pi` binary를 어떻게 찾는가.
 
 **Decision**:
 
@@ -483,12 +483,12 @@ Resolution 순서:
 - workspace 처음 생성 시 child spawn에 `--no-session` 사용 안 함. 대신 `--session-dir <our-managed-dir>`를 추가해 우리가 관리하는 디렉토리에 격리.
 - 첫 spawn에서 `get_state` 응답으로 sessionId 획득 후 workspaces row에 update.
 - 후속 spawn은 `--session <pi_session_id>`로 history 복원.
-- session storage 위치: `~/.pi-discord/pi-sessions/<workspace_id>/`. workspace 별 격리.
+- session storage 위치: `~/.pi-via-discord/pi-sessions/<workspace_id>/`. workspace 별 격리.
 - workspace close 시 session file은 정리하지 않음 (감사/복구용 보존, retention 정책은 §15에서 정의).
 
 **Boundary**:
 
-pi-discord는 session content/history를 해석하거나 압축하지 않는다. 다만 workspace ↔ `pi_session_id` mapping과 session-dir isolation은 orchestration 책임으로 관리한다.
+pi-via-discord는 session content/history를 해석하거나 압축하지 않는다. 다만 workspace ↔ `pi_session_id` mapping과 session-dir isolation은 orchestration 책임으로 관리한다.
 
 **Consequences**:
 
@@ -518,7 +518,7 @@ pi-discord는 session content/history를 해석하거나 압축하지 않는다.
 - 사용자 글로벌 pi 환경의 다른 tool은 명시적으로 enable 안 하면 사용 안 됨. 이건 의도된 격리.
 
 ```yaml
-# .pi-discord.yml
+# .pi-via-discord.yml
 pi:
   tools: ["read", "write", "edit", "bash", "grep", "find", "ls"]
   loadUserExtensions: false
@@ -531,7 +531,7 @@ pi:
 parent startup은 policy extension 로딩을 runtime capability로 확인한다.
 
 ```bash
-pi --mode rpc --no-extensions --extension /abs/pi-discord-policy.js
+pi --mode rpc --no-extensions --extension /abs/pi-via-discord-policy.js
 ```
 
 정식 전략:
@@ -591,8 +591,8 @@ pi --mode rpc --no-extensions --extension /abs/pi-discord-policy.js
 **Decision**:
 
 - 외부 rotation package를 사용하지 않는다.
-- `@pi-discord/observability`에 `RollingFileStream`을 구현한다.
-- main pi-discord log는 size-based rotation을 적용한다: 기본 16 MiB × 5 files.
+- `@pi-via-discord/observability`에 `RollingFileStream`을 구현한다.
+- main pi-via-discord log는 size-based rotation을 적용한다: 기본 16 MiB × 5 files.
 - rotation algorithm은 `main.log.N`을 역순 rename하고 새 `main.log`를 연다. Windows rename 실패는 retry/backoff 후 stderr fallback으로 기록한다.
 - per-job log file은 job별 dedicated stream을 사용한다. rotation 대신 설계서 §15의 `sizeCapMb` ring-buffer/truncate 정책을 적용한다.
 
@@ -731,7 +731,7 @@ Status: accepted
 
 **Decision**:
 
-- Windows 정상 실행 경로는 bundled `pi-discord-win-supervisor.exe`를 사용한다.
+- Windows 정상 실행 경로는 bundled `pi-via-discord-win-supervisor.exe`를 사용한다.
 - supervisor implementation language is Go; Rust/Cargo is not part of the project design.
 - supervisor는 Win32 Job Object를 생성하고 `JOB_OBJECT_LIMIT_KILL_ON_JOB_CLOSE`를 설정한다.
 - parent Node process는 `--spec-file <json> --control-pipe <pipe-name>`로 supervisor를 실행한다. command/args/cwd/env는 JSON spec으로 전달하여 Windows quoting과 command-line length 문제를 피한다.
