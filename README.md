@@ -1,5 +1,7 @@
 # pi-discord
 
+*Read this in [한국어](./README.ko.md).*
+
 A Discord bot that turns each thread into a **long-lived pi coding-agent
 session** with its own git worktree. Memory persists across restarts, risky
 tool calls are gated by in-Discord approval buttons, and the bot only answers
