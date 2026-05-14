@@ -685,23 +685,82 @@ const piModels: SlashCommandHandler = async ({ interaction, services }) => {
   const ws = await requireWorkspace(interaction, services);
   if (ws === null) return;
   try {
-    const r = (await services.jobDispatcher.callPiRpc({
+    const r = await services.jobDispatcher.callPiRpc({
       workspaceId: ws.id,
       type: "get_available_models",
-    })) as { models?: Array<{ provider: string; modelId: string; label?: string }> } | null;
-    const models = r?.models ?? [];
-    if (models.length === 0) {
-      await interaction.editReply("Pi reported no available models. Check pi auth.");
+    });
+
+    // Try the originally-assumed shape `{models: [{provider, modelId, label?}]}`.
+    // Pi's actual shape may differ across versions — if we can't recognize it,
+    // fall back to dumping the raw JSON so the operator at least sees something
+    // useful instead of "no models available".
+    const list = pickModelsArray(r);
+    if (list !== null && list.length > 0) {
+      const lines = list.map(formatModelLine);
+      await interaction.editReply(["**Available models**", ...lines].join("\n"));
       return;
     }
-    const lines = models.map(
-      (m) => `• \`${m.provider} / ${m.modelId}\`${m.label ? `  — ${m.label}` : ""}`,
+
+    const dump = JSON.stringify(r, null, 2) ?? "(null)";
+    const truncated = dump.length > 1700 ? `${dump.slice(0, 1700)}\n…(truncated)` : dump;
+    await interaction.editReply(
+      `**Available models** — pi returned a shape our parser doesn't recognize; here's the raw response:\n\`\`\`json\n${truncated}\n\`\`\``,
     );
-    await interaction.editReply(["**Available models**", ...lines].join("\n"));
   } catch (err) {
     await interaction.editReply(`get_available_models failed: ${shortError(err)}`);
   }
 };
+
+/**
+ * Best-effort extraction of a model list from pi's `get_available_models`
+ * response. Tries the historical shapes we've seen:
+ *   - `{models: [{provider, modelId, label?}]}`        (oldest)
+ *   - `{models: [{provider, model, label?}]}`          (mid)
+ *   - top-level array
+ *   - `{providers: [{name, models: [...]}]}` (flattened)
+ * Returns `null` when none match so the caller can dump raw JSON.
+ */
+function pickModelsArray(r: unknown): Array<Record<string, unknown>> | null {
+  if (Array.isArray(r)) return r.filter((x) => x !== null && typeof x === "object");
+  if (r === null || typeof r !== "object") return null;
+  const rec = r as Record<string, unknown>;
+  if (Array.isArray(rec.models)) {
+    return (rec.models as unknown[]).filter((x) => x !== null && typeof x === "object") as Array<
+      Record<string, unknown>
+    >;
+  }
+  if (Array.isArray(rec.providers)) {
+    const out: Array<Record<string, unknown>> = [];
+    for (const p of rec.providers as unknown[]) {
+      if (p === null || typeof p !== "object") continue;
+      const prec = p as Record<string, unknown>;
+      const providerName =
+        typeof prec.name === "string" ? prec.name : typeof prec.provider === "string" ? prec.provider : "";
+      if (Array.isArray(prec.models)) {
+        for (const m of prec.models as unknown[]) {
+          if (m === null || typeof m !== "object") continue;
+          out.push({ provider: providerName, ...(m as Record<string, unknown>) });
+        }
+      }
+    }
+    return out;
+  }
+  return null;
+}
+
+function formatModelLine(m: Record<string, unknown>): string {
+  const provider = typeof m.provider === "string" ? m.provider : "?";
+  const modelId =
+    typeof m.modelId === "string"
+      ? m.modelId
+      : typeof m.model === "string"
+        ? m.model
+        : typeof m.id === "string"
+          ? m.id
+          : "?";
+  const label = typeof m.label === "string" ? m.label : typeof m.name === "string" ? m.name : null;
+  return `• \`${provider} / ${modelId}\`${label !== null && label !== modelId ? `  — ${label}` : ""}`;
+}
 
 const piThinking: SlashCommandHandler = async ({ interaction, services }) => {
   const ws = await requireWorkspace(interaction, services);
