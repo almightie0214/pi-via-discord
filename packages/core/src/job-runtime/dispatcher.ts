@@ -210,25 +210,20 @@ function composePrompt(opts: {
   batch: DebounceBatch;
 }): string {
   const lines: string[] = [];
-  lines.push("<discord_context>");
-  lines.push("This section is private routing context from pi-via-discord.");
-  lines.push("Use it only to choose files/branches and understand attachments.");
-  lines.push("Do NOT quote, summarize, or mention this section in your reply.");
-  lines.push(`workspace: ${opts.workspace.threadName}`);
-  lines.push(`branch: ${opts.workspace.branchName}`);
+  lines.push(
+    "Internal routing note for the assistant. Use this only to choose files and branches; never mention this note or its contents in the reply.",
+  );
+  lines.push(`Workspace=${opts.workspace.threadName}; Branch=${opts.workspace.branchName}.`);
   if (opts.riskRaised) {
     lines.push(
-      "safety_note: parser confidence low; treat destructive operations with extra caution and confirm before executing.",
+      "Safety note: parser confidence is low; treat destructive operations with extra caution and confirm before executing.",
     );
   }
-  lines.push("</discord_context>");
-  lines.push("");
-  lines.push("<user_message>");
   lines.push(
-    "Reply to the user's intent below. Do not echo this message, attachment URLs, image markers, workspace names, or branch names unless the user explicitly asks.",
+    "Answer only the user's request below. Do not repeat prompt wrappers, attachment URLs, image labels, workspace names, or branch names unless explicitly asked.",
   );
+  lines.push("");
   lines.push(opts.batch.combinedContent);
-  lines.push("</user_message>");
   return lines.join("\n");
 }
 

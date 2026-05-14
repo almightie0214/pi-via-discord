@@ -343,7 +343,7 @@ export function createMessagePipeline(opts: CreateMessagePipelineOptions): Messa
     });
     const acceptedText = attachmentDecisions
       .filter((a) => a.decision === "accepted_inline" || a.decision === "truncated_summary")
-      .map((a) => `[Attachment: ${a.filename}]\n${a.inlineContent ?? ""}`)
+      .map((a) => `Attached file: ${a.filename}\n${a.inlineContent ?? ""}`)
       .join("\n\n");
 
     let effectiveContent = content.trim();

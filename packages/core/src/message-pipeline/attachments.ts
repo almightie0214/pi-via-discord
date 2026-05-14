@@ -200,7 +200,7 @@ export function createAttachmentProcessor(
             decision: "accepted_inline",
             size: att.size,
             category,
-            inlineContent: `[image: ${safeFilename} ${att.url}]`,
+            inlineContent: `[image attached: ${safeFilename}]`,
           });
           continue;
         }
