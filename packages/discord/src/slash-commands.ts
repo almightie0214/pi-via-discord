@@ -557,22 +557,20 @@ export const SPEC_SLASH_COMMANDS: readonly SlashCommandDefinition[] = [
       {
         name: "pi-update",
         type: OPTION_TYPE.SUB_COMMAND,
-        description:
-          "Run `pi update` (pi + installed extensions + skills) and recycle pi children so new spawns use the new versions",
+        description: "Run `pi update` and recycle pi children for new versions",
         options: [
           {
             name: "force",
             type: OPTION_TYPE.BOOLEAN,
             description:
-              "Also recycle pi children with active jobs (interrupts conversations). Default: queue them to recycle after their current job.",
+              "Also recycle active conversations (default: queue them after current job)",
           },
         ],
       },
       {
         name: "self-update",
         type: OPTION_TYPE.SUB_COMMAND,
-        description:
-          "git pull + npm run build, then exit 0 so the supervisor (PM2 / NSSM) restarts the bot",
+        description: "git pull + npm run build, then exit 0 so supervisor restarts",
       },
     ],
   },
