@@ -14,10 +14,11 @@ to one Discord user until that user explicitly adds collaborators.
   resumes the same session id after a crash or upgrade. Long-running tasks
   don't lose context.
 - **Cross-workspace memory stack** *(optional)* — three pi extensions
-  (`pi-hermes-memory`, `pi-llm-wiki`, `graphify`) wire up a shared per-project
-  wiki, a code-graph index, and a structured note store under
-  `~/.pi-discord/shared/`. Junctions inside each worktree make them feel
-  native to pi.
+  (`pi-hermes-memory`, `@zosmaai/pi-llm-wiki`, `graphifyy`) wire up a structured
+  note store, a self-maintaining markdown wiki (with auto-recall at every
+  turn and immutable source capture), and a per-project code-graph index
+  under `~/.pi-discord/shared/`. Junctions inside each worktree make them
+  feel native to pi.
 - **Per-task git worktree** — every thread gets its own branch + worktree off
   the project's main branch, so parallel tasks never step on each other.
 - **In-Discord approval flow** — a `tool_call` hook intercepts every risky
@@ -64,20 +65,23 @@ workspaces and tasks:
 | Extension | What it stores | Scope |
 |---|---|---|
 | [`pi-hermes-memory`](https://www.npmjs.com/package/pi-hermes-memory) | Structured note store (key/value with tags) | Cross-workspace (shared) |
-| [`pi-llm-wiki`](https://www.npmjs.com/package/pi-llm-wiki) | Markdown wiki pages with links | **Per project** |
+| [`@zosmaai/pi-llm-wiki`](https://pi.dev/packages/@zosmaai/pi-llm-wiki?name=pi-llm-wiki) | Layered markdown vault: raw source packets → source pages → canonical wiki pages, with `wiki_recall` auto-search at every turn | **Per project** |
 | [`graphifyy`](https://pypi.org/project/graphifyy/) (pi skill — installs as the `graphify` binary) | Code graph index (functions, callers, deps) | **Per project** |
 
 The bot wires these so:
 - **Hermes** writes to `~/.pi-discord/shared/hermes-memory/` — one global
   store across all your projects.
-- **Wiki** writes to `~/.pi-discord/shared/wiki/<projectId>/` — pages are
-  scoped to the project they were created in. A "Bot Memory Stack" page made
-  in project A is not visible from project B.
+- **Wiki** writes its vault to `~/.pi-discord/shared/wiki/<projectId>/.llm-wiki/`
+  — `@zosmaai/pi-llm-wiki` packs the entire vault (config, templates,
+  source packets, wiki pages, generated metadata) inside a single
+  `.llm-wiki/` directory. Pages are scoped to the project they were
+  created in; a "Bot Memory Stack" page made in project A is not visible
+  from project B.
 - **Graphify** writes to `~/.pi-discord/shared/graphify-out/<projectId>/` —
   same per-project namespacing.
 
-Inside each worktree the bot creates filesystem junctions (`shared/wiki`,
-`shared/graphify-out`, `memory/`) pointing at the right per-project subdir,
+Inside each worktree the bot creates two filesystem junctions
+(`.llm-wiki`, `graphify-out`) pointing at the right per-project subdir,
 so pi sees them as relative paths inside the work directory. No per-task
 copy, no extension reconfiguration.
 
@@ -187,10 +191,10 @@ If you want pi to remember things across tasks, install these alongside pi.
 Skip if you only need single-session usage.
 
 ```bash
-# hermes-memory + llm-wiki (npm-packaged pi extensions)
-npm install -g pi-hermes-memory pi-llm-wiki
+# hermes-memory + zosmaai wiki (npm-packaged pi extensions)
+npm install -g pi-hermes-memory @zosmaai/pi-llm-wiki
 pi install npm:pi-hermes-memory
-pi install npm:pi-llm-wiki
+pi install npm:@zosmaai/pi-llm-wiki
 
 # graphify (Python pi skill — PyPI name is `graphifyy` with two y's;
 # the installed binary is `graphify`)
@@ -198,13 +202,24 @@ uv tool install graphifyy    # or: pipx install graphifyy / pip install --user g
 graphify install --platform pi
 ```
 
-Then tell pi-discord to load them — either env var or config file (env wins):
+Loading is automatic. Pi auto-discovers extensions registered in
+`~/.pi/agent/settings.json#packages` (which `pi install` writes for
+you) and skills under `~/.pi/agent/skills/`. The bot mirrors both into
+the pi child's HOME on each boot. The env-var route below is a manual
+override for absolute-path opt-in cases — most operators don't need it.
 
 ```bash
-# .env
-PI_DISCORD_USER_EXTENSIONS=pi-hermes-memory,pi-llm-wiki
+# .env (optional — only when you want explicit, settings.json-bypassing opt-in)
+PI_DISCORD_USER_EXTENSIONS=pi-hermes-memory,@zosmaai/pi-llm-wiki
 PI_DISCORD_USER_SKILLS=graphify
 ```
+
+First-time vault init: ask pi in any task thread, e.g. "initialize an
+llm wiki here", and pi will call `wiki_bootstrap` which populates the
+`.llm-wiki/` directory with config.json, templates, and the empty
+sources/wiki/meta layout. After that, `wiki_capture_source` →
+`wiki_ingest` is the canonical capture pipeline; `wiki_recall` auto-runs
+at every turn to inject relevant pages into context.
 
 Bootstrap resolves each name to its installed location and passes
 `--extension <abs>` / `--skill <abs>` to every pi child. Wiki/graphify
@@ -249,7 +264,7 @@ DISCORD_TOKEN=MTAxxxxxxxxxxxxxxxxxxxxx.GxxxxXxx
 DISCORD_APPLICATION_ID=111111111111111111
 PI_DISCORD_HOME=/home/me/.pi-discord
 PI_DISCORD_OWNER_USER_ID=999999999999999999
-PI_DISCORD_USER_EXTENSIONS=pi-hermes-memory,pi-llm-wiki
+PI_DISCORD_USER_EXTENSIONS=pi-hermes-memory,@zosmaai/pi-llm-wiki
 PI_DISCORD_USER_SKILLS=graphify
 ```
 
@@ -429,12 +444,12 @@ pi-discord --version | --help
 │       └─ hermes-memory-config.json Bot-written: points memoryDir at ~/.pi-discord/shared/hermes-memory/.
 ├─ pi-sessions/<wsId>/                Pi session JSONL files. `/pi tree` reads from here.
 ├─ worktrees/<wsId>/                  Git worktrees the bot creates per task.
-│   ├─ shared/wiki/                   (junction → ~/.pi-discord/shared/wiki/<projectId>/)
-│   └─ shared/graphify-out/           (junction → ~/.pi-discord/shared/graphify-out/<projectId>/)
+│   ├─ .llm-wiki/                     (junction → ~/.pi-discord/shared/wiki/<projectId>/.llm-wiki/)
+│   └─ graphify-out/                  (junction → ~/.pi-discord/shared/graphify-out/<projectId>/)
 ├─ workspaces/                        Auto-created project repos from /project bind create:true <bare-name>.
 ├─ shared/
 │   ├─ hermes-memory/                 Cross-workspace structured note store (via hermes-memory-config.json).
-│   ├─ wiki/<projectId>/              Per-project wiki pages.
+│   ├─ wiki/<projectId>/.llm-wiki/    Per-project zosmaai wiki vault (config, templates, raw, wiki pages, meta).
 │   └─ graphify-out/<projectId>/      Per-project code graph index.
 ├─ quarantine/                        Failed-create / unsafe worktrees moved aside.
 └─ logs/

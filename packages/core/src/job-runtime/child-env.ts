@@ -152,6 +152,15 @@ export function createChildEnvBuilder(opts: CreateChildEnvBuilderOptions): Child
       inject.PI_DISCORD_REQUESTED_BY = requestedBy;
       inject.PI_DISCORD_PROTECTED_BRANCHES = JSON.stringify(opts.config.git.protectedBranches);
 
+      // @zosmaai/pi-llm-wiki: vault directory hint for the MCP server
+      // mode. The extension auto-detects from cwd by walking up looking
+      // for `.llm-wiki/`, and we mount that via junction inside the
+      // worktree (see bootstrap.ts:ensureSharedLinks), so cwd-detection
+      // is the primary path. Setting WIKI_ROOT here is belt-and-suspenders
+      // — it gives the MCP server (if invoked) an explicit anchor that
+      // doesn't depend on the junction being intact.
+      inject.WIKI_ROOT = worktreePath;
+
       // DCR-004: HOME override — final layer protecting against pi's
       // ~/.pi/agent/extensions/ auto-discovery even if --no-extensions is bypassed.
       inject.HOME = opts.piChildHome;
