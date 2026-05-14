@@ -659,10 +659,7 @@ export function createJobDispatcher(opts: CreateJobDispatcherOptions): JobDispat
     } else {
       // rpc_error — fatal stream-level protocol issue. Pool will see exit
       // shortly after; either way we mark the job failed now.
-      logger.error(
-        { jobId: job.jobId, err: outcome.err.message },
-        "pi rpc_error mid-prompt",
-      );
+      logger.error({ jobId: job.jobId, err: outcome.err.message }, "pi rpc_error mid-prompt");
       job.terminationIntent = "protocol_error";
       handleChildExit(job, {
         code: -1,
@@ -730,6 +727,46 @@ export function createJobDispatcher(opts: CreateJobDispatcherOptions): JobDispat
           case "message_update":
             handleMessageUpdate(job, event);
             break;
+          case "tool_execution_start": {
+            const toolCallId =
+              typeof eventRecord.toolCallId === "string" ? eventRecord.toolCallId : ulid();
+            const toolName =
+              typeof eventRecord.toolName === "string" ? eventRecord.toolName : "unknown";
+            const argsSummary = summarizeToolArgs(toolName, eventRecord.args);
+            appendEvent(job.jobId, "tool_started", { toolCallId, toolName, argsSummary });
+            reply.appendToolStart(job.jobId, { toolCallId, toolName, argsSummary });
+            break;
+          }
+          case "tool_execution_update": {
+            const toolCallId =
+              typeof eventRecord.toolCallId === "string" ? eventRecord.toolCallId : ulid();
+            const toolName =
+              typeof eventRecord.toolName === "string" ? eventRecord.toolName : "unknown";
+            const argsSummary = summarizeToolArgs(toolName, eventRecord.args);
+            appendEvent(job.jobId, "tool_updated", { toolCallId, toolName });
+            // Keep the Discord in-progress bubble alive while long-running
+            // tools stream partial output. `appendToolStart` is idempotent
+            // for an existing tool id, so this edits the same trace line
+            // instead of creating duplicate rows.
+            reply.appendToolStart(job.jobId, { toolCallId, toolName, argsSummary });
+            break;
+          }
+          case "tool_execution_end": {
+            const toolCallId =
+              typeof eventRecord.toolCallId === "string" ? eventRecord.toolCallId : ulid();
+            const toolName =
+              typeof eventRecord.toolName === "string" ? eventRecord.toolName : "unknown";
+            const ok = eventRecord.isError !== true;
+            appendEvent(job.jobId, "tool_finished", { toolCallId, toolName, ok });
+            reply.appendToolFinish(job.jobId, {
+              toolCallId,
+              toolName,
+              durationMs: 0,
+              ok,
+              resultPreview: summarizeToolResult({ result: eventRecord.result }),
+            });
+            break;
+          }
           case "session_start":
           case "session_switch":
             // Pi emits these but the payload only contains `reason`,
@@ -1277,9 +1314,7 @@ export function createJobDispatcher(opts: CreateJobDispatcherOptions): JobDispat
   }): Promise<unknown> {
     const snap = piPool.get(rpcOpts.workspaceId);
     if (snap === undefined) {
-      throw new Error(
-        "no active pi for this workspace — start a task first (e.g., `/task start`)",
-      );
+      throw new Error("no active pi for this workspace — start a task first (e.g., `/task start`)");
     }
     return snap.client.call(rpcOpts.type, rpcOpts.params ?? {}, {
       timeoutMs: rpcOpts.timeoutMs ?? 10_000,

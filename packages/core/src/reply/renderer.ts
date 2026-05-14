@@ -438,17 +438,27 @@ export function createReplyRenderer(opts: CreateReplyRendererOptions): ReplyRend
     appendToolStart(jobId, entry) {
       const state = states.get(jobId);
       if (state === undefined || state.status === "finalized") return;
-      state.toolTrace.push({
-        toolCallId: entry.toolCallId,
-        toolName: entry.toolName,
-        argsSummary: entry.argsSummary,
-        status: "started",
-        startedAt: Date.now(),
-        finishedAt: null,
-        durationMs: null,
-        resultPreview: null,
-        blockReason: null,
-      });
+      const existing = state.toolTrace.find((t) => t.toolCallId === entry.toolCallId);
+      if (existing !== undefined) {
+        existing.argsSummary = entry.argsSummary || existing.argsSummary;
+        existing.status = "started";
+        existing.finishedAt = null;
+        existing.durationMs = null;
+        existing.resultPreview = null;
+        existing.blockReason = null;
+      } else {
+        state.toolTrace.push({
+          toolCallId: entry.toolCallId,
+          toolName: entry.toolName,
+          argsSummary: entry.argsSummary,
+          status: "started",
+          startedAt: Date.now(),
+          finishedAt: null,
+          durationMs: null,
+          resultPreview: null,
+          blockReason: null,
+        });
+      }
       scheduleCoalesceFlush(jobId);
     },
 
@@ -471,7 +481,8 @@ export function createReplyRenderer(opts: CreateReplyRendererOptions): ReplyRend
       } else {
         existing.status = entry.ok ? "finished_ok" : "finished_fail";
         existing.finishedAt = Date.now();
-        existing.durationMs = entry.durationMs;
+        existing.durationMs =
+          entry.durationMs > 0 ? entry.durationMs : existing.finishedAt - existing.startedAt;
         existing.resultPreview = entry.resultPreview;
       }
       scheduleCoalesceFlush(jobId);
@@ -531,10 +542,7 @@ export function createReplyRenderer(opts: CreateReplyRendererOptions): ReplyRend
       // edit yet, so a split would be a no-op anyway.
       if (state.primaryMessageId === null) return;
       state.forceContinueOnNextDelta = true;
-      logger.debug(
-        { jobId },
-        "approval decided — next text delta will start a fresh continuation",
-      );
+      logger.debug({ jobId }, "approval decided — next text delta will start a fresh continuation");
     },
 
     handleUiFireAndForget(jobId, request) {
