@@ -733,7 +733,7 @@ pi-discord start
 
 | Area | Dependency | Required version/policy | Enforced by |
 |---|---|---|---|
-| Node runtime | Node.js | `>=20.18.0 <23` | `package.json engines`, startup check |
+| Node runtime | Node.js | `>=20.18.0 <25` | `package.json engines`, startup check |
 | Package manager | npm | `>=10 <12` | CI `npm --version` check |
 | TypeScript | `typescript` | `^5.6.0` | root `devDependencies` |
 | Bundler | `tsup` | `^8.3.0` | root `devDependencies` |
