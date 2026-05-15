@@ -1224,7 +1224,13 @@ export function createJobDispatcher(opts: CreateJobDispatcherOptions): JobDispat
         });
         break;
       }
+      // Pi 0.74+ added `thinking_delta` for streaming reasoning tokens
+      // (previously only `thinking` arrived once per turn). Both route
+      // to appendThinking — the renderer gates on config.reply.showThinking
+      // so this stays off Discord by default; we just need to keep them
+      // out of the default warn arm or every reasoning turn spams the log.
       case "thinking":
+      case "thinking_delta":
         reply.appendThinking(job.jobId, typeof ameRec.delta === "string" ? ameRec.delta : "");
         break;
       default:
