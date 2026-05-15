@@ -15,6 +15,7 @@ import type {
   WorkspacePiPool,
   WorkspaceService,
 } from "@pi-via-discord/core";
+import { writeSelfUpdateMarker } from "@pi-via-discord/core";
 import type { GitService } from "@pi-via-discord/git";
 import type { Logger } from "@pi-via-discord/observability";
 import type { SafePathRepo } from "@pi-via-discord/storage";
@@ -1640,6 +1641,25 @@ const adminSelfUpdate: SlashCommandHandler = async ({ interaction, services }) =
   await interaction.editReply(
     "♻️ Pulled + built successfully. Restarting in ~3 s (supervisor will bring me back; reconnect to Discord takes another ~5 s).",
   );
+
+  // Drop a breadcrumb so the next bot process can prewarm this
+  // thread's pi child and post a "back up" confirmation here — see
+  // self-update-marker.ts. Best-effort: a write failure shouldn't
+  // block the restart itself.
+  try {
+    const ws = services.workspace.getByThread(interaction.channelId);
+    await writeSelfUpdateMarker(services.paths.home, {
+      threadId: interaction.channelId,
+      workspaceId: ws?.id ?? null,
+      requestedBy: interaction.user.id,
+      writtenAt: Date.now(),
+    });
+  } catch (err) {
+    services.logger.warn(
+      { err: shortError(err) },
+      "admin self-update: marker write failed (restart will proceed without recovery hint)",
+    );
+  }
 
   // Schedule the shutdown after the editReply ack flushes through
   // Discord's HTTP layer. 1.5 s is plenty.

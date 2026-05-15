@@ -98,6 +98,19 @@ export interface JobDispatcher {
     timeoutMs?: number;
   }): Promise<unknown>;
   /**
+   * Eagerly spawn (or reuse) the workspace's pi child without
+   * enqueuing a job. Used after `/admin self-update` restarts so the
+   * thread that triggered the update has a live pi waiting before its
+   * next message — otherwise `/pi`-family slash commands fail until
+   * the operator sends a regular message to lazy-spawn pi.
+   * Returns `{ ok: true }` on successful spawn (or reuse of an
+   * existing child); `{ ok: false, error }` on lookup / spawn failure.
+   */
+  prewarmWorkspace(opts: {
+    workspaceId: string;
+    requestedBy: string;
+  }): Promise<{ ok: true } | { ok: false; error: string }>;
+  /**
    * The underlying workspace pi pool. Exposed so owner-only admin
    * slash commands (`/admin pi-update`) can list live pi children,
    * mark some for recycle-after-current-job, and force-evict others.
@@ -1649,6 +1662,102 @@ export function createJobDispatcher(opts: CreateJobDispatcherOptions): JobDispat
     return { active: startActive, cancelled, forced };
   }
 
+  async function prewarmWorkspace(prewarmOpts: {
+    workspaceId: string;
+    requestedBy: string;
+  }): Promise<{ ok: true } | { ok: false; error: string }> {
+    const workspace = workspaces.getById(prewarmOpts.workspaceId);
+    if (workspace === null) {
+      return { ok: false, error: "workspace not found" };
+    }
+    const project = projects.getById(workspace.projectId);
+    if (project === null) {
+      return { ok: false, error: "project not found for workspace" };
+    }
+    const syntheticJobId = `prewarm-${workspace.id}`;
+
+    let piBinary: Awaited<ReturnType<PlatformAdapter["resolvePiBinary"]>>;
+    try {
+      piBinary = await platform.resolvePiBinary({
+        ...(config.pi.command ? { configured: config.pi.command } : {}),
+        allowNpx: config.pi.allowNpxFallback ?? false,
+        cacheKey: "global",
+      });
+    } catch (err) {
+      return {
+        ok: false,
+        error: `pi_resolve_failed: ${err instanceof Error ? err.message : String(err)}`,
+      };
+    }
+
+    const env = childEnv.build({
+      workspaceId: workspace.id,
+      jobId: syntheticJobId,
+      requestedBy: prewarmOpts.requestedBy,
+      projectRepoPath: project.repoPath,
+      worktreePath: workspace.worktreePath,
+    });
+    const spawnOpts: PiSpawnOptions = {
+      piBinary,
+      cwd: workspace.worktreePath,
+      env,
+      sessionId: workspace.piSessionId ?? null,
+      sessionDir: opts.sessionDirFor(workspace.id),
+      policyExtensionPath: opts.policyExtensionPath,
+      tools: config.pi.tools,
+      extraExtensions: config.pi.extraExtensions,
+      extraSkills: config.pi.extraSkills,
+      ...(config.pi.thinking ? { thinking: config.pi.thinking } : {}),
+      ...(config.pi.provider ? { provider: config.pi.provider } : {}),
+      ...(config.pi.model ? { model: config.pi.model } : {}),
+    };
+    if (opts.prepareSpawnEnv !== undefined) {
+      try {
+        await opts.prepareSpawnEnv({
+          workspaceId: workspace.id,
+          projectId: workspace.projectId,
+          worktreePath: workspace.worktreePath,
+        });
+      } catch (err) {
+        logger.warn(
+          { err: err instanceof Error ? err.message : String(err), workspaceId: workspace.id },
+          "prepareSpawnEnv failed during prewarm (continuing)",
+        );
+      }
+    }
+
+    try {
+      const client = await piPool.acquire({
+        workspaceId: workspace.id,
+        spawnOptions: spawnOpts,
+        readyTimeoutMs: config.pi.readyTimeoutMs,
+      });
+      logger.info(
+        { workspaceId: workspace.id, pid: client.pid, syntheticJobId },
+        "workspace pi prewarmed",
+      );
+      // Best-effort session capture — same hygiene as runJob's spawn
+      // path so subsequent dispatches use the resumed session id.
+      try {
+        const state = (await client.call("get_state", {}, { timeoutMs: 3_000 })) as {
+          sessionId?: string;
+        };
+        if (typeof state.sessionId === "string" && state.sessionId !== workspace.piSessionId) {
+          workspaces.updatePiSessionId(workspace.id, state.sessionId);
+        }
+      } catch {
+        // get_state is advisory; pi will surface session id on the first
+        // real job if this fails now.
+      }
+      return { ok: true };
+    } catch (err) {
+      return {
+        ok: false,
+        error: `pi_acquire_failed: ${err instanceof Error ? err.message : String(err)}`,
+      };
+    }
+  }
+
   async function callPiRpc(rpcOpts: {
     workspaceId: string;
     type: string;
@@ -1671,6 +1780,7 @@ export function createJobDispatcher(opts: CreateJobDispatcherOptions): JobDispat
     getActiveJob,
     shutdown,
     callPiRpc,
+    prewarmWorkspace,
     piPool,
   };
 }

@@ -101,3 +101,9 @@ export {
   type CodexUsageWindow,
   type CreateCodexUsageProbeOptions,
 } from "./codex-usage-probe.js";
+
+export {
+  writeSelfUpdateMarker,
+  readAndConsumeSelfUpdateMarker,
+  type SelfUpdateMarker,
+} from "./self-update-marker.js";

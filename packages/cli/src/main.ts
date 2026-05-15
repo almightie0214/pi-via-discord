@@ -4,6 +4,7 @@ import {
   type CollaboratorRole,
   type OwnerCliCommand,
   type OwnerCliResult,
+  readAndConsumeSelfUpdateMarker,
   runOwnerCli,
 } from "@pi-via-discord/core";
 import {
@@ -232,6 +233,60 @@ async function startCommand(): Promise<number> {
     logger: boot.services.logger,
   });
   interactionDispatcher.start();
+
+  // Self-update recovery: if the previous bot dropped a marker before
+  // exiting, prewarm the originating thread's pi child and post a
+  // "back up" confirmation so `/pi`-family slash commands work
+  // without the operator having to send a tap message first.
+  void (async () => {
+    let marker: Awaited<ReturnType<typeof readAndConsumeSelfUpdateMarker>>;
+    try {
+      marker = await readAndConsumeSelfUpdateMarker(boot.config.paths.home);
+    } catch (err) {
+      boot.services.logger.warn(
+        { err: err instanceof Error ? err.message : String(err) },
+        "self-update marker read failed",
+      );
+      return;
+    }
+    if (marker === null) return;
+    boot.services.logger.info(
+      { threadId: marker.threadId, workspaceId: marker.workspaceId },
+      "self-update marker found — prewarming + posting recovery message",
+    );
+    const startedAt = Date.now();
+    let prewarmResult: { ok: true } | { ok: false; error: string } | null = null;
+    if (marker.workspaceId !== null) {
+      prewarmResult = await boot.services.jobDispatcher.prewarmWorkspace({
+        workspaceId: marker.workspaceId,
+        requestedBy: marker.requestedBy,
+      });
+    }
+    const elapsedSec = ((Date.now() - startedAt) / 1000).toFixed(1);
+    let body: string;
+    if (marker.workspaceId === null) {
+      body = "♻️ `/admin self-update` 완료. (이 채널은 워크스페이스가 아니라 pi prewarm 은 생략.)";
+    } else if (prewarmResult !== null && prewarmResult.ok) {
+      body = `♻️ \`/admin self-update\` 완료. pi 다시 떴어 (${elapsedSec}s). 바로 \`/pi …\` 써도 됨.`;
+    } else {
+      const err = prewarmResult !== null && !prewarmResult.ok ? prewarmResult.error : "unknown";
+      body = `♻️ \`/admin self-update\` 완료 — 봇은 돌아왔는데 pi prewarm 실패: \`${err}\`. 메시지 한 번 보내면 다음 spawn 때 다시 시도됨.`;
+    }
+    try {
+      const channel = await wrapper.client.channels.fetch(marker.threadId);
+      if (channel !== null && "send" in channel && typeof channel.send === "function") {
+        await (channel as { send: (content: string) => Promise<unknown> }).send(body);
+      }
+    } catch (err) {
+      boot.services.logger.warn(
+        {
+          err: err instanceof Error ? err.message : String(err),
+          threadId: marker.threadId,
+        },
+        "self-update recovery: thread fetch/send failed",
+      );
+    }
+  })();
 
   if (!boot.recovery.result.ready) {
     // Generate a one-shot DM-code so the owner can /pair from Discord without
