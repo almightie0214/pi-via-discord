@@ -69,60 +69,7 @@ function readProtectedBranches(): readonly string[] {
   }
 }
 
-let toolsDumped = false;
-
 export default function piDiscordPolicy(pi: ExtensionAPI): void {
-  pi.on("before_agent_start", (_event: unknown, _ctx: ExtensionContext): undefined => {
-    if (toolsDumped) return undefined;
-    toolsDumped = true;
-    try {
-      const tools = pi.getAllTools?.();
-      if (!Array.isArray(tools)) return undefined;
-      const proc = (
-        globalThis as {
-          process: { stderr: { write(s: string): void }; env: Record<string, string | undefined> };
-        }
-      ).process;
-      const counts = new Map<string, number>();
-      const lines: string[] = [];
-      for (const t of tools) {
-        const tt = t as { name?: unknown; description?: unknown };
-        const name = typeof tt.name === "string" ? tt.name : "?";
-        counts.set(name, (counts.get(name) ?? 0) + 1);
-        const desc = typeof tt.description === "string" ? tt.description.slice(0, 60) : "";
-        lines.push(`${name}\t${desc}`);
-      }
-      const dupes = [...counts.entries()].filter(([, n]) => n > 1);
-      proc.stderr.write(
-        `[pi-via-discord policy] tools=${tools.length} unique=${counts.size} dupes=${dupes.length}\n`,
-      );
-      if (dupes.length > 0) {
-        proc.stderr.write(`[pi-via-discord policy] DUPLICATES: ${JSON.stringify(dupes)}\n`);
-      }
-      // Full dump to a file the operator can `cat` — stderr preview is
-      // clipped to 500 chars by the parent's logger.
-      const home =
-        proc.env.HOME ?? proc.env.USERPROFILE ?? proc.env.TEMP ?? proc.env.TMP ?? ".";
-      const fs = require("node:fs") as typeof import("node:fs");
-      const path = require("node:path") as typeof import("node:path");
-      const outPath = path.join(home, "pi-via-discord-tools.txt");
-      const banner = `# pi-via-discord tool dump @ ${new Date().toISOString()}\n`;
-      const body =
-        `# tools=${tools.length} unique=${counts.size} dupes=${dupes.length}\n` +
-        `# duplicates: ${JSON.stringify(dupes)}\n\n` +
-        lines.sort().join("\n") +
-        "\n";
-      fs.writeFileSync(outPath, banner + body, "utf8");
-      proc.stderr.write(`[pi-via-discord policy] full dump: ${outPath}\n`);
-    } catch (err) {
-      const proc = (globalThis as { process: { stderr: { write(s: string): void } } }).process;
-      proc.stderr.write(
-        `[pi-via-discord policy] dump failed: ${err instanceof Error ? err.message : String(err)}\n`,
-      );
-    }
-    return undefined;
-  });
-
   pi.on("tool_call", async (event: ToolCallEvent, ctx: ExtensionContext): Promise<
     | { block: true; reason: string }
     | undefined
@@ -173,9 +120,5 @@ export default function piDiscordPolicy(pi: ExtensionAPI): void {
     } catch {
       // ctx.ui.setStatus is optional; ignore if pi changed the API surface.
     }
-
-    // Tool list diagnostic lives in `before_agent_start` (above) — by then a
-    // job is active so the workspace pool forwards stderr to pm2 logs.
-    // Dumping here would fire before activeJob is set and get suppressed.
   });
 }
