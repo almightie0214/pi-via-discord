@@ -345,8 +345,18 @@ export function createMessagePipeline(opts: CreateMessagePipelineOptions): Messa
       workspaceId: ws.id,
       messageId: msg.messageId,
     });
+    // Images get forwarded to pi as vision input (see the
+    // dispatchImages collection below) — including the "[image
+    // attached: foo.jpg]" placeholder in the text prompt actively
+    // misleads the model into searching the filesystem for the
+    // file. Text/code attachments still need the inline content so
+    // the model can read them.
     const acceptedText = attachmentDecisions
-      .filter((a) => a.decision === "accepted_inline" || a.decision === "truncated_summary")
+      .filter(
+        (a) =>
+          (a.decision === "accepted_inline" || a.decision === "truncated_summary") &&
+          a.category !== "image",
+      )
       .map((a) => `Attached file: ${a.filename}\n${a.inlineContent ?? ""}`)
       .join("\n\n");
 
