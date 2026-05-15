@@ -6,7 +6,14 @@ import { type CompiledPatternSet, redactString } from "@pi-via-discord/redaction
 import { buildAllowedMentions } from "./mentions.js";
 import type { OutboxService, SentInfo } from "./outbox.js";
 import { renderToolTrace } from "./tool-trace.js";
-import type { AttributionInfo, JobFinalStatus, JobLane, ReplyState, TextSection } from "./types.js";
+import type {
+  AttributionInfo,
+  JobFinalStatus,
+  JobLane,
+  ReplyState,
+  TextSection,
+  UsageTotals,
+} from "./types.js";
 
 export interface ReplyUiFireAndForgetRequest {
   readonly type: "extension_ui_request";
@@ -66,6 +73,22 @@ export interface ReplyRenderer {
    * eliminating the "scroll up to see what pi said" friction.
    * No-op if no state exists for the job.
    */
+  /**
+   * Accumulate LLM token + cost usage reported by pi on an assistant
+   * `message_end`. Pi's `msg.usage` shape is
+   *   { input, output, cacheRead, cacheWrite, totalTokens, cost: {...} }
+   * and we fold each turn's numbers into the job's running totals.
+   * Rendered as one footer line at finalize time. No-op if no state
+   * exists for the job.
+   */
+  noteUsage(
+    jobId: string,
+    info: {
+      provider: string;
+      model: string;
+      usage: unknown;
+    },
+  ): void;
   noteApprovalDecided(jobId: string): void;
   handleUiFireAndForget(jobId: string, request: ReplyUiFireAndForgetRequest): void;
   finalize(jobId: string, opts: { status: JobFinalStatus; exitCode: number | null }): Promise<void>;
@@ -170,6 +193,36 @@ export function createReplyRenderer(opts: CreateReplyRendererOptions): ReplyRend
     return applyRedaction(parts.join("\n"));
   }
 
+  function formatTokenCount(n: number): string {
+    if (n < 1000) return String(n);
+    if (n < 100_000) return `${(n / 1000).toFixed(1)}k`;
+    return `${Math.round(n / 1000)}k`;
+  }
+
+  function formatCostUsd(n: number): string {
+    if (n === 0) return "$0";
+    if (n < 0.0001) return "<$0.0001";
+    if (n < 1) return `$${n.toFixed(4)}`;
+    return `$${n.toFixed(2)}`;
+  }
+
+  function renderUsageLine(u: UsageTotals): string {
+    const parts: string[] = [];
+    parts.push(`in ${formatTokenCount(u.inputTokens)}`);
+    parts.push(`out ${formatTokenCount(u.outputTokens)}`);
+    if (u.cacheReadTokens > 0) {
+      parts.push(`cache-r ${formatTokenCount(u.cacheReadTokens)}`);
+    }
+    if (u.cacheWriteTokens > 0) {
+      parts.push(`cache-w ${formatTokenCount(u.cacheWriteTokens)}`);
+    }
+    const tokenSegment = parts.join(" / ");
+    const provider = u.provider !== "" ? u.provider : "?";
+    const model = u.model !== "" ? u.model : "?";
+    const turns = u.turnCount > 1 ? ` · ${u.turnCount} turns` : "";
+    return `📊 \`${provider}·${model}\` · ${tokenSegment} · ${formatCostUsd(u.costUsd)}${turns}`;
+  }
+
   function buildFinalSummary(
     _state: ReplyState,
     status: JobFinalStatus,
@@ -208,6 +261,10 @@ export function createReplyRenderer(opts: CreateReplyRendererOptions): ReplyRend
     if (state.notifications.length > 0) {
       parts.push("");
       parts.push(state.notifications.map((n) => `ⓘ ${n.text}`).join("\n"));
+    }
+    if (state.accumulatedUsage !== null) {
+      parts.push("");
+      parts.push(renderUsageLine(state.accumulatedUsage));
     }
     parts.push("");
     parts.push(`_${summary}_`);
@@ -459,11 +516,43 @@ export function createReplyRenderer(opts: CreateReplyRendererOptions): ReplyRend
         lastEditAt: null,
         lastEditSentBuffer: 0,
         forceContinueOnNextDelta: false,
+        accumulatedUsage: null,
         primaryReady,
         signalPrimaryReady,
       };
       states.set(begOpts.jobId, state);
       beginInternal(state);
+    },
+
+    noteUsage(jobId, info) {
+      const state = states.get(jobId);
+      if (state === undefined || state.status === "finalized") return;
+      if (info.usage === null || typeof info.usage !== "object") return;
+      const u = info.usage as Record<string, unknown>;
+      const inputT = typeof u.input === "number" ? u.input : 0;
+      const outputT = typeof u.output === "number" ? u.output : 0;
+      const cacheRT = typeof u.cacheRead === "number" ? u.cacheRead : 0;
+      const cacheWT = typeof u.cacheWrite === "number" ? u.cacheWrite : 0;
+      const cost = (u.cost ?? {}) as Record<string, unknown>;
+      const turnCostUsd =
+        (typeof cost.input === "number" ? cost.input : 0) +
+        (typeof cost.output === "number" ? cost.output : 0) +
+        (typeof cost.cacheRead === "number" ? cost.cacheRead : 0) +
+        (typeof cost.cacheWrite === "number" ? cost.cacheWrite : 0);
+      // Pi sometimes emits all-zero usage on error/empty turns. Skip
+      // those so the footer doesn't bloat the message with no signal.
+      if (inputT + outputT + cacheRT + cacheWT === 0 && turnCostUsd === 0) return;
+      const prev = state.accumulatedUsage;
+      state.accumulatedUsage = {
+        inputTokens: (prev?.inputTokens ?? 0) + inputT,
+        outputTokens: (prev?.outputTokens ?? 0) + outputT,
+        cacheReadTokens: (prev?.cacheReadTokens ?? 0) + cacheRT,
+        cacheWriteTokens: (prev?.cacheWriteTokens ?? 0) + cacheWT,
+        costUsd: (prev?.costUsd ?? 0) + turnCostUsd,
+        turnCount: (prev?.turnCount ?? 0) + 1,
+        provider: info.provider,
+        model: info.model,
+      };
     },
 
     appendTextDelta(jobId, delta) {

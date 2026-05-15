@@ -947,6 +947,20 @@ export function createJobDispatcher(opts: CreateJobDispatcherOptions): JobDispat
             const msg = eventRecord.message as Record<string, unknown> | undefined;
             appendFinalMessageTextIfMissing(job, msg);
 
+            // Per-turn token + cost accounting. Pi attaches a `usage`
+            // object on every assistant message_end; we fold it into
+            // the job's running totals and the reply renderer prints
+            // one summary line at finalize time.
+            if (
+              msg !== undefined &&
+              typeof msg.role === "string" &&
+              msg.role === "assistant"
+            ) {
+              const provider = typeof msg.provider === "string" ? msg.provider : "?";
+              const model = typeof msg.model === "string" ? msg.model : "?";
+              reply.noteUsage(job.jobId, { provider, model, usage: msg.usage });
+            }
+
             // Surface provider-side model errors (quota, auth, validation,
             // content filter, …) directly to Discord. Pi delivers these
             // as `errorMessage` on an otherwise-empty assistant

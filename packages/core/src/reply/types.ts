@@ -54,6 +54,25 @@ export interface NotificationLine {
   readonly ts: number;
 }
 
+/**
+ * Per-job running totals of LLM usage, accumulated across every
+ * assistant `message_end` event in the job. Rendered as one line at
+ * finalize time so the operator can see how much each Discord turn
+ * cost. Token counts are summed; `provider` and `model` track the
+ * most recent turn (jobs that change model mid-run still get a
+ * sensible label).
+ */
+export interface UsageTotals {
+  inputTokens: number;
+  outputTokens: number;
+  cacheReadTokens: number;
+  cacheWriteTokens: number;
+  costUsd: number;
+  turnCount: number;
+  provider: string;
+  model: string;
+}
+
 export interface ReplyState {
   readonly jobId: string;
   readonly workspaceId: string;
@@ -76,6 +95,14 @@ export interface ReplyState {
    * directly under the approval in chat (no upward scrolling).
    */
   forceContinueOnNextDelta: boolean;
+  /**
+   * Running LLM usage totals for this job. Updated by
+   * `noteUsage` after each assistant `message_end` and rendered as a
+   * footer line by `formatFinalText`. Null until the first turn
+   * reports a non-empty usage object — jobs that produced no LLM
+   * calls (or whose provider didn't report usage) skip the line.
+   */
+  accumulatedUsage: UsageTotals | null;
   /**
    * Resolves the first time `attachSentCallback` reports the
    * `primary_initial` (or `continuation`) message has been delivered
