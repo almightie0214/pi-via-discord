@@ -1,0 +1,41 @@
+name: build
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+
+    steps:
+      - uses: actions/checkout@v4
+
+      # Project engines: Node >=20.18 <25. Use the latest LTS in range.
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+          cache: "npm"
+
+      - name: Install
+        run: npm ci
+
+      # build:supervisor self-skips on non-Windows (it's a Windows-only
+      # Go binary). All other workspaces compile fresh — same chain the
+      # operator runs locally before `/admin self-update`.
+      - name: Build
+        run: npm run build
+
+      # Soft signals — surface lint + test issues but don't gate the
+      # build green-light on them (project still has churn). Flip these
+      # to required steps when the suite stabilises.
+      - name: Lint (non-blocking)
+        run: npm run lint
+        continue-on-error: true
+
+      - name: Test (non-blocking)
+        run: npm test
+        continue-on-error: true
