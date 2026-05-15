@@ -309,20 +309,22 @@ function configModeToPlatformId(mode: Config["platform"]["mode"]): PlatformId {
  * needed). POSIX uses regular dir symlinks.
  */
 /**
- * Auto-bootstrap a minimal zosmaai/pi-llm-wiki vault under
- * `<worktreePath>/.llm-wiki/` if one doesn't already exist. Mirrors
- * the wiki_bootstrap tool's output (config.json + dir structure +
- * WIKI_SCHEMA.md + empty registry) so subsequent wiki_* tool calls
- * work and our convention page write can populate the registry.
+ * Auto-bootstrap a minimal zosmaai/pi-llm-wiki vault at the SHARED
+ * location `<sharedWikiRoot>/<projectId>/.llm-wiki/` if one doesn't
+ * already exist. Writes directly to shared (not through the worktree
+ * junction) so the vault state is unambiguous regardless of whether
+ * the per-worktree junction has been established yet. Mirrors the
+ * wiki_bootstrap tool's output — config.json + dir structure +
+ * WIKI_SCHEMA.md + empty registry.
  *
  * Idempotent: returns early if config.json is already present.
  */
 async function ensureWikiBootstrapped(
-  worktreePath: string,
+  sharedWikiRoot: string,
   projectId: string,
   logger: Logger,
 ): Promise<void> {
-  const vault = path.join(worktreePath, ".llm-wiki");
+  const vault = path.join(sharedWikiRoot, projectId, ".llm-wiki");
   const configPath = path.join(vault, "config.json");
   try {
     await fsp.access(configPath);
@@ -378,19 +380,22 @@ async function ensureWikiBootstrapped(
 }
 
 /**
- * Write a discoverable convention page into the project's wiki vault
- * so pi's `wiki_recall` (auto-fires before each agent turn) can
- * surface upload-location info in the system prompt when the model
- * asks about images — replaces the per-prompt path noise. Also
- * registers the page in `meta/registry.json` so wiki_recall finds it.
+ * Write a discoverable convention page into the project's SHARED
+ * wiki vault so pi's `wiki_recall` (auto-fires before each agent
+ * turn) can surface upload-location info in the system prompt when
+ * the model asks about images. Writes directly to shared (not
+ * through the worktree junction) for the same reason
+ * ensureWikiBootstrapped does. Also registers the page in
+ * `meta/registry.json` so wiki_recall finds it.
  */
 async function ensureUploadsConventionWikiPage(
-  worktreePath: string,
+  sharedWikiRoot: string,
+  projectId: string,
   uploadsRoot: string | undefined,
   logger: Logger,
 ): Promise<void> {
   if (uploadsRoot === undefined) return;
-  const vault = path.join(worktreePath, ".llm-wiki");
+  const vault = path.join(sharedWikiRoot, projectId, ".llm-wiki");
   const configPath = path.join(vault, "config.json");
   try {
     await fsp.access(configPath);
@@ -561,15 +566,21 @@ async function ensureSharedLinks(
       );
     }
   }
-  // First-time-only: auto-bootstrap the wiki vault if it isn't
-  // already, so wiki_recall has a working registry from the moment a
-  // project comes online. Operator can still rebuild/customise via
-  // pi's wiki_bootstrap and wiki_rebuild_meta tools later.
-  await ensureWikiBootstrapped(worktreePath, projectId, logger);
+  // First-time-only: auto-bootstrap the SHARED wiki vault if it
+  // isn't already, so wiki_recall has a working registry from the
+  // moment a project comes online. We write to the shared location
+  // (NOT through the per-worktree .llm-wiki junction) so the vault
+  // state is unambiguous regardless of junction setup order.
+  await ensureWikiBootstrapped(shared.wikiRoot, projectId, logger);
   // Drop / refresh the discord-uploads convention page in the
   // project's wiki vault so wiki_recall surfaces it on prompts that
   // mention uploads.
-  await ensureUploadsConventionWikiPage(worktreePath, shared.uploadsRoot, logger);
+  await ensureUploadsConventionWikiPage(
+    shared.wikiRoot,
+    projectId,
+    shared.uploadsRoot,
+    logger,
+  );
 }
 
 /**
