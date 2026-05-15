@@ -67,7 +67,10 @@ import {
   createMetricsRegistry,
   createRootLogger,
 } from "@pi-via-discord/observability";
-import { POLICY_EXTENSION_PATH } from "@pi-via-discord/pi-runner";
+import {
+  CODEX_IMAGE_EDIT_EXTENSION_PATH,
+  POLICY_EXTENSION_PATH,
+} from "@pi-via-discord/pi-runner";
 import {
   type PlatformAdapter,
   type PlatformId,
@@ -836,6 +839,19 @@ export async function bootstrap(opts: BootstrapOptions = {}): Promise<BootContex
       ...resolvedUserExtensions,
     ];
   }
+
+  // Always load the bundled codex_edit_image extension so the
+  // image-to-image tool is available to every pi child without the
+  // operator needing to `pi install` anything. Path resolved once at
+  // boot from the pi-runner package.
+  (config.pi as { extraExtensions: string[] }).extraExtensions = [
+    ...config.pi.extraExtensions,
+    CODEX_IMAGE_EDIT_EXTENSION_PATH,
+  ];
+  logger.info(
+    { path: CODEX_IMAGE_EDIT_EXTENSION_PATH },
+    "loaded bundled codex_edit_image extension",
+  );
 
   const resolvedUserSkills: string[] = [];
   if (config.pi.userSkills.length > 0) {

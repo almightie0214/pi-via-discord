@@ -22,3 +22,17 @@ export const POLICY_EXTENSION_PATH = path.resolve(
   "extensions",
   "pi-via-discord-policy.ts",
 );
+
+/**
+ * Absolute path to the codex_edit_image extension. Image-to-image
+ * editor backed by gpt-image-2 via the Codex Responses API, reusing
+ * pi's openai-codex OAuth subscription. Always loaded into every
+ * spawned pi child so the model has the tool available without the
+ * operator needing to `pi install` anything.
+ */
+export const CODEX_IMAGE_EDIT_EXTENSION_PATH = path.resolve(
+  __dirname,
+  "..",
+  "extensions",
+  "codex-image-edit.ts",
+);
