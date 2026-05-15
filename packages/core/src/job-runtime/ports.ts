@@ -54,6 +54,14 @@ export interface ReplyRendererPort {
     },
   ): void;
   appendThinking(jobId: string, delta: string): void;
+  /** Attach a file to the reply (e.g. an image produced by a pi tool).
+   * Path must point to a readable file on disk; the renderer hands it
+   * to the outbox sender at finalize time. No-op if the renderer
+   * doesn't support attachments. */
+  appendAttachment?(
+    jobId: string,
+    attachment: { name: string; path: string; contentType?: string },
+  ): void;
   /** docs/09 §4.x — accumulate LLM usage from a `message_end` assistant
    * turn so the renderer can display a per-response token/cost footer. */
   noteUsage?(

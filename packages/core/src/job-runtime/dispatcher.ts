@@ -1154,6 +1154,63 @@ export function createJobDispatcher(opts: CreateJobDispatcherOptions): JobDispat
   }
 
   /**
+   * Check a tool_result event for an image file path on
+   * `details.savedPath` and, if present + readable, forward it as a
+   * Discord attachment via the reply renderer's optional
+   * `appendAttachment` hook. Used by codex_edit_image (and future
+   * image-producing tools) to send results back to Discord without
+   * the model having to mention the path in text.
+   *
+   * Image is detected by extension match (.png / .jpg / .jpeg /
+   * .webp / .gif) — anything else falls through silently, since
+   * tools may produce other artifacts (logs, JSON, etc.) that
+   * shouldn't be auto-attached.
+   */
+  function maybeAttachToolResultImage(job: ActiveJob, ameRec: Record<string, unknown>): void {
+    if (reply.appendAttachment === undefined) return;
+    const details = ameRec.details;
+    if (details === null || typeof details !== "object") return;
+    const savedPath = (details as Record<string, unknown>).savedPath;
+    if (typeof savedPath !== "string" || savedPath.length === 0) return;
+    const lower = savedPath.toLowerCase();
+    const isImage =
+      lower.endsWith(".png") ||
+      lower.endsWith(".jpg") ||
+      lower.endsWith(".jpeg") ||
+      lower.endsWith(".webp") ||
+      lower.endsWith(".gif");
+    if (!isImage) return;
+    const fs = require("node:fs") as typeof import("node:fs");
+    const nodePath = require("node:path") as typeof import("node:path");
+    try {
+      const stat = fs.statSync(savedPath);
+      if (!stat.isFile()) return;
+    } catch {
+      // file gone / unreadable — nothing to attach
+      return;
+    }
+    try {
+      reply.appendAttachment(job.jobId, {
+        name: nodePath.basename(savedPath),
+        path: savedPath,
+      });
+      logger.info(
+        { jobId: job.jobId, savedPath },
+        "tool_result: auto-attached image to reply",
+      );
+    } catch (err) {
+      logger.warn(
+        {
+          err: err instanceof Error ? err.message : String(err),
+          jobId: job.jobId,
+          savedPath,
+        },
+        "tool_result: appendAttachment threw",
+      );
+    }
+  }
+
+  /**
    * Open a synthetic "thinking" tool-trace entry if one isn't already
    * active for this job. Idempotent — repeated thinking_delta events
    * within the same phase reuse the existing entry.
@@ -1283,6 +1340,15 @@ export function createJobDispatcher(opts: CreateJobDispatcherOptions): JobDispat
           ok,
           resultPreview: summarizeToolResult(ameRec),
         });
+        // Auto-attach: when a tool's details.savedPath points at an
+        // image file (codex_edit_image, future generators…), forward
+        // the file into the renderer's outgoing-attachment slot so
+        // the operator sees the actual picture in Discord, not just
+        // a path in text. Best-effort: silent if details missing or
+        // path doesn't exist.
+        if (ok) {
+          maybeAttachToolResultImage(job, ameRec);
+        }
         break;
       }
       // Codex/gpt-5.5 streams reasoning tokens without firing
