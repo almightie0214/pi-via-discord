@@ -992,22 +992,25 @@ export async function bootstrap(opts: BootstrapOptions = {}): Promise<BootContex
 
   const policyExtensionPath = opts.policyExtensionPath ?? POLICY_EXTENSION_PATH;
 
-  // Per-channel image uploads land here. Defensive build so a weird
-  // paths.home (non-string) doesn't crash bootstrap.
+  // Per-channel image uploads land here. `BootPaths` doesn't surface
+  // the home dir directly (it only stores the derived sub-paths), so
+  // read from config.paths.home which Zod guarantees is a non-empty
+  // string after validation.
   let uploadsRoot: string | undefined;
-  if (typeof paths.home === "string" && paths.home.length > 0) {
+  const homeDir = config.paths.home;
+  if (typeof homeDir === "string" && homeDir.length > 0) {
     try {
-      uploadsRoot = path.join(paths.home, ".discord-uploaded");
+      uploadsRoot = path.join(homeDir, ".discord-uploaded");
     } catch (err) {
       logger.warn(
-        { err: err instanceof Error ? err.message : String(err), home: paths.home },
+        { err: err instanceof Error ? err.message : String(err), home: homeDir },
         "bootstrap: failed to build uploadsRoot",
       );
     }
   } else {
     logger.warn(
-      { home: paths.home, type: typeof paths.home },
-      "bootstrap: paths.home is not a usable string — uploadsRoot disabled",
+      { home: homeDir, type: typeof homeDir },
+      "bootstrap: config.paths.home is not a usable string — uploadsRoot disabled",
     );
   }
   logger.info({ uploadsRoot }, "bootstrap: uploadsRoot resolved");
