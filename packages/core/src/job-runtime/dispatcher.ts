@@ -965,6 +965,9 @@ export function createJobDispatcher(opts: CreateJobDispatcherOptions): JobDispat
             // arrive separately via `tool_execution_*` top-level events
             // and are intentionally NOT re-extracted here.
             const msg = eventRecord.message as Record<string, unknown> | undefined;
+            // Safety net — close any active thinking entry in case the
+            // turn ended without text_delta / tool_call closing it.
+            endThinkingIfActive(job);
             appendFinalMessageTextIfMissing(job, msg);
 
             // Per-turn token + cost accounting. Pi attaches a `usage`
@@ -1145,6 +1148,42 @@ export function createJobDispatcher(opts: CreateJobDispatcherOptions): JobDispat
     return "";
   }
 
+  /**
+   * Open a synthetic "thinking" tool-trace entry if one isn't already
+   * active for this job. Idempotent — repeated thinking_delta events
+   * within the same phase reuse the existing entry.
+   */
+  function startThinkingIfNew(job: ActiveJob): void {
+    if (activeThinking.has(job.jobId)) return;
+    const id = `thinking-${job.jobId}-${Date.now()}`;
+    activeThinking.set(job.jobId, { id, startedAt: Date.now() });
+    reply.appendToolStart(job.jobId, {
+      toolCallId: id,
+      toolName: "thinking",
+      argsSummary: "",
+    });
+  }
+
+  /**
+   * Close the active "thinking" tool-trace entry for this job, if any.
+   * Called from `thinking_end` AND from every non-thinking event in
+   * handleMessageUpdate — pi doesn't reliably emit thinking_end for
+   * some providers (codex/gpt-5.5 streams thinking_delta then jumps
+   * straight to text_delta), so we close on any phase transition.
+   */
+  function endThinkingIfActive(job: ActiveJob): void {
+    const active = activeThinking.get(job.jobId);
+    if (active === undefined) return;
+    activeThinking.delete(job.jobId);
+    reply.appendToolFinish(job.jobId, {
+      toolCallId: active.id,
+      toolName: "thinking",
+      durationMs: Date.now() - active.startedAt,
+      ok: true,
+      resultPreview: "",
+    });
+  }
+
   function handleMessageUpdate(job: ActiveJob, event: RpcEvent): void {
     const eventRec = event as Record<string, unknown>;
     const ame = eventRec.assistantMessageEvent;
@@ -1175,11 +1214,14 @@ export function createJobDispatcher(opts: CreateJobDispatcherOptions): JobDispat
       // under `text`). The renderer is delta-driven so start/end are no-ops
       // here, but we keep them out of the default warn arm.
       case "text_start":
+        endThinkingIfActive(job);
         break;
       case "text_end":
+        endThinkingIfActive(job);
         appendFinalMessageTextIfMissing(job, ameRec.text ?? ameRec.message);
         break;
       case "text_delta": {
+        endThinkingIfActive(job);
         const delta = typeof ameRec.delta === "string" ? ameRec.delta : "";
         if (delta.length > 0) jobsWithTextDelta.add(job.jobId);
         reply.appendTextDelta(job.jobId, delta);
@@ -1192,35 +1234,16 @@ export function createJobDispatcher(opts: CreateJobDispatcherOptions): JobDispat
       case "toolcall_start":
       case "toolcall_delta":
       case "toolcall_end":
+        endThinkingIfActive(job);
         break;
-      case "thinking_start": {
-        // Synthesize a tool-trace entry so Discord shows "⏳ thinking"
-        // in the in-progress bubble. The thinking_end arm below
-        // converts it to "✓ thinking (Xs)" once pi closes the phase.
-        const id = `thinking-${job.jobId}-${Date.now()}`;
-        activeThinking.set(job.jobId, { id, startedAt: Date.now() });
-        reply.appendToolStart(job.jobId, {
-          toolCallId: id,
-          toolName: "thinking",
-          argsSummary: "",
-        });
+      case "thinking_start":
+        startThinkingIfNew(job);
         break;
-      }
-      case "thinking_end": {
-        const active = activeThinking.get(job.jobId);
-        if (active !== undefined) {
-          activeThinking.delete(job.jobId);
-          reply.appendToolFinish(job.jobId, {
-            toolCallId: active.id,
-            toolName: "thinking",
-            durationMs: Date.now() - active.startedAt,
-            ok: true,
-            resultPreview: "",
-          });
-        }
+      case "thinking_end":
+        endThinkingIfActive(job);
         break;
-      }
       case "tool_call": {
+        endThinkingIfActive(job);
         const toolCallId = typeof ameRec.toolCallId === "string" ? ameRec.toolCallId : ulid();
         const toolName = typeof ameRec.toolName === "string" ? ameRec.toolName : "unknown";
         const argsSummary = summarizeToolArgs(toolName, ameRec.input);
@@ -1237,6 +1260,7 @@ export function createJobDispatcher(opts: CreateJobDispatcherOptions): JobDispat
         break;
       }
       case "tool_result": {
+        endThinkingIfActive(job);
         const toolCallId = typeof ameRec.toolCallId === "string" ? ameRec.toolCallId : "";
         const toolName = typeof ameRec.toolName === "string" ? ameRec.toolName : "unknown";
         const durationMs = typeof ameRec.durationMs === "number" ? ameRec.durationMs : 0;
@@ -1256,13 +1280,15 @@ export function createJobDispatcher(opts: CreateJobDispatcherOptions): JobDispat
         });
         break;
       }
-      // The visible "thinking" indicator lives on the tool-trace via
-      // the thinking_start/end arms above. These streaming delta events
-      // would otherwise spam the warn arm — appendThinking is still
-      // called (it's gated on config.reply.showThinking so it's a no-op
-      // by default) for any operator that wants the raw reasoning text.
+      // Codex/gpt-5.5 streams reasoning tokens without firing
+      // `thinking_start` first — the first thing pi forwards is just
+      // `thinking_delta` after `thinking_delta`. Treat any thinking
+      // event as a signal to start the tool-trace entry if we haven't
+      // already; the delta payload itself stays gated by
+      // config.reply.showThinking via appendThinking.
       case "thinking":
       case "thinking_delta":
+        startThinkingIfNew(job);
         reply.appendThinking(job.jobId, typeof ameRec.delta === "string" ? ameRec.delta : "");
         break;
       default:
