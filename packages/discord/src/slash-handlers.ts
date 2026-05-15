@@ -20,6 +20,7 @@ import type { GitService } from "@pi-via-discord/git";
 import type { Logger } from "@pi-via-discord/observability";
 import type { SafePathRepo } from "@pi-via-discord/storage";
 import type { AutocompleteInteraction, ChatInputCommandInteraction } from "discord.js";
+import { AttachmentBuilder } from "discord.js";
 
 /**
  * Resolved filesystem locations the bot uses. Slash commands like
@@ -1693,6 +1694,35 @@ const adminSelfUpdate: SlashCommandHandler = async ({ interaction, services }) =
   }, 1500);
 };
 
+const adminTestAttach: SlashCommandHandler = async ({ interaction, services }) => {
+  if (!(await requireOwner(interaction, services))) return;
+  const channel = interaction.channel;
+  if (
+    channel === null ||
+    !("send" in channel) ||
+    typeof (channel as { send?: unknown }).send !== "function"
+  ) {
+    await interaction.editReply("❌ this channel is not send-capable");
+    return;
+  }
+  // 1×1 transparent PNG (smallest valid PNG, 67 bytes).
+  const png = Buffer.from(
+    "89504e470d0a1a0a0000000d49484452000000010000000108060000001f15c4890000000d4944415478da6300010000050001" +
+      "0d0a2db40000000049454e44ae426082",
+    "hex",
+  );
+  try {
+    await (channel as { send: (opts: unknown) => Promise<unknown> }).send({
+      content: "✅ test attachment (1×1 transparent PNG, 67 bytes)",
+      files: [new AttachmentBuilder(png, { name: "test.png" })],
+    });
+    await interaction.editReply("Sent. Check the message above.");
+  } catch (err) {
+    services.logger.warn({ err: shortError(err) }, "admin test-attach: send failed");
+    await interaction.editReply(`❌ send failed: ${shortError(err)}`);
+  }
+};
+
 const adminBotLog: SlashCommandHandler = async ({ interaction, services }) => {
   if (!(await requireOwner(interaction, services))) return;
   const requested = interaction.options.getInteger("lines") ?? 50;
@@ -1833,6 +1863,7 @@ export function createHandlerRegistry(): Record<string, SlashCommandHandler> {
     "admin.pi-update": adminPiUpdate,
     "admin.self-update": adminSelfUpdate,
     "admin.bot-log": adminBotLog,
+    "admin.test-attach": adminTestAttach,
 
     pwd: pwdCommand,
     logs: logsCommand,

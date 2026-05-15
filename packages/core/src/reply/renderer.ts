@@ -1,5 +1,7 @@
 // docs/09-reply-render-spec.md §4.1 – §4.13.
 
+import * as fsp from "node:fs/promises";
+import * as path from "node:path";
 import type { Config } from "@pi-via-discord/config";
 import type { Logger, MetricsRegistry } from "@pi-via-discord/observability";
 import { type CompiledPatternSet, redactString } from "@pi-via-discord/redaction";
@@ -11,6 +13,7 @@ import type {
   AttributionInfo,
   JobFinalStatus,
   JobLane,
+  OutgoingAttachment,
   ReplyState,
   TextSection,
   UsageTotals,
@@ -74,6 +77,16 @@ export interface ReplyRenderer {
    * eliminating the "scroll up to see what pi said" friction.
    * No-op if no state exists for the job.
    */
+  /**
+   * Attach a file to this job's final reply. The bytes must already
+   * live at `attachment.path` (caller is responsible for writing them
+   * — typically under `<paths.home>/outbound-attachments/<jobId>/`).
+   * The renderer hands the path to the outbox sender at finalize time
+   * and registers a one-shot cleanup that unlinks the per-job
+   * directory once Discord accepts the upload. No-op if no state
+   * exists for the job or > 10 attachments already queued (Discord cap).
+   */
+  appendAttachment(jobId: string, attachment: OutgoingAttachment): void;
   /**
    * Accumulate LLM token + cost usage reported by pi on an assistant
    * `message_end`. Pi's `msg.usage` shape is
@@ -571,11 +584,29 @@ export function createReplyRenderer(opts: CreateReplyRendererOptions): ReplyRend
         lastEditSentBuffer: 0,
         forceContinueOnNextDelta: false,
         accumulatedUsage: null,
+        outgoingAttachments: [],
         primaryReady,
         signalPrimaryReady,
       };
       states.set(begOpts.jobId, state);
       beginInternal(state);
+    },
+
+    appendAttachment(jobId, attachment) {
+      const state = states.get(jobId);
+      if (state === undefined || state.status === "finalized") return;
+      // Discord caps at 10 files per message. Above that we silently
+      // drop — the renderer doesn't have a good failure channel here
+      // and the alternative (queueing into a follow-up message) is
+      // tomorrow's problem.
+      if (state.outgoingAttachments.length >= 10) {
+        logger.warn(
+          { jobId, name: attachment.name, queued: state.outgoingAttachments.length },
+          "appendAttachment: dropping — Discord 10-file cap reached",
+        );
+        return;
+      }
+      state.outgoingAttachments.push(attachment);
     },
 
     noteUsage(jobId, info) {
@@ -809,9 +840,18 @@ export function createReplyRenderer(opts: CreateReplyRendererOptions): ReplyRend
         allowedUsers: [state.attribution.requestedBy],
       });
 
+      const attachmentsPayload =
+        state.outgoingAttachments.length > 0
+          ? state.outgoingAttachments.map((a) => ({
+              name: a.name,
+              path: a.path,
+              ...(a.contentType !== undefined ? { contentType: a.contentType } : {}),
+            }))
+          : undefined;
+      let primaryRowId: string;
       if (targetMessageId === undefined || targetMessageId === null) {
         // Primary was never sent — emit a fresh final message.
-        outbox.enqueue({
+        const enqueued = outbox.enqueue({
           threadId: state.threadId,
           kind: "final",
           refId: state.jobId,
@@ -820,10 +860,12 @@ export function createReplyRenderer(opts: CreateReplyRendererOptions): ReplyRend
             text: primary,
             attribution: state.attribution,
             allowedMentions,
+            ...(attachmentsPayload !== undefined ? { attachments: attachmentsPayload } : {}),
           },
         });
+        primaryRowId = enqueued.id;
       } else {
-        outbox.enqueue({
+        const enqueued = outbox.enqueue({
           threadId: state.threadId,
           kind: "final",
           refId: state.jobId,
@@ -833,7 +875,44 @@ export function createReplyRenderer(opts: CreateReplyRendererOptions): ReplyRend
             text: primary,
             attribution: state.attribution,
             allowedMentions,
+            ...(attachmentsPayload !== undefined ? { attachments: attachmentsPayload } : {}),
           },
+        });
+        primaryRowId = enqueued.id;
+      }
+
+      // Cleanup hook: once Discord confirms the upload, unlink each
+      // attachment file and try to rmdir the per-job parent. Best-effort
+      // — terminal failures (max retries hit) leave the files in place
+      // for manual / janitor cleanup, which is acceptable since the dir
+      // is namespaced by jobId and won't collide.
+      if (state.outgoingAttachments.length > 0) {
+        const attachments = [...state.outgoingAttachments];
+        outbox.registerSentCallback(primaryRowId, () => {
+          void (async () => {
+            const dirs = new Set<string>();
+            for (const att of attachments) {
+              try {
+                await fsp.unlink(att.path);
+              } catch (err) {
+                logger.debug(
+                  { path: att.path, err: err instanceof Error ? err.message : String(err) },
+                  "attachment unlink failed",
+                );
+              }
+              dirs.add(path.dirname(att.path));
+            }
+            for (const dir of dirs) {
+              // rmdir fails with ENOTEMPTY if anything else lives in the
+              // dir (e.g. a concurrent job wrote to a sibling) — that's
+              // fine, we'll just leave it.
+              try {
+                await fsp.rmdir(dir);
+              } catch {
+                /* non-empty or already gone */
+              }
+            }
+          })();
         });
       }
 

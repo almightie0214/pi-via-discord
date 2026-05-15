@@ -18,7 +18,7 @@
 import type { Config } from "@pi-via-discord/config";
 import type { OutboxRow, OutboxService } from "@pi-via-discord/core";
 import type { Logger, MetricsRegistry } from "@pi-via-discord/observability";
-import type { OutboxButton, OutboxSenderPort } from "./discord-client.js";
+import type { OutboxButton, OutboxFile, OutboxSenderPort } from "./discord-client.js";
 
 export interface OutboxSenderOptions {
   readonly outbox: OutboxService;
@@ -50,6 +50,7 @@ interface ParsedPayload {
       }
     | undefined;
   readonly buttons: readonly OutboxButton[] | undefined;
+  readonly files: readonly OutboxFile[] | undefined;
 }
 
 /**
@@ -128,6 +129,18 @@ function parseButtons(raw: unknown): readonly OutboxButton[] | undefined {
   return out.length > 0 ? out : undefined;
 }
 
+function parseFiles(raw: unknown): readonly OutboxFile[] | undefined {
+  if (!Array.isArray(raw)) return undefined;
+  const out: OutboxFile[] = [];
+  for (const f of raw) {
+    if (f === null || typeof f !== "object") continue;
+    const r = f as Record<string, unknown>;
+    if (typeof r.name !== "string" || typeof r.path !== "string") continue;
+    out.push({ name: r.name, path: r.path });
+  }
+  return out.length > 0 ? out : undefined;
+}
+
 function parsePayload(row: OutboxRow): ParsedPayload | null {
   try {
     const obj = JSON.parse(row.payloadJson) as Record<string, unknown>;
@@ -156,7 +169,8 @@ function parsePayload(row: OutboxRow): ParsedPayload | null {
         ? (obj.allowedMentions as ParsedPayload["allowedMentions"])
         : undefined;
     const buttons = parseButtons(obj.buttons);
-    return { refKind, targetMessageId, text, allowedMentions, buttons };
+    const files = parseFiles(obj.attachments);
+    return { refKind, targetMessageId, text, allowedMentions, buttons, files };
   } catch {
     return null;
   }
@@ -203,6 +217,7 @@ export function createOutboxSender(opts: OutboxSenderOptions): OutboxSender {
         ...(payload.allowedMentions !== undefined
           ? { allowedMentions: payload.allowedMentions }
           : {}),
+        ...(payload.files !== undefined ? { files: payload.files } : {}),
       });
       if (r.ok) {
         outbox.markSent(row.id, { discordMessageId: payload.targetMessageId });
@@ -227,6 +242,7 @@ export function createOutboxSender(opts: OutboxSenderOptions): OutboxSender {
         ? { allowedMentions: payload.allowedMentions }
         : {}),
       ...(payload.buttons !== undefined ? { buttons: payload.buttons } : {}),
+      ...(payload.files !== undefined ? { files: payload.files } : {}),
     });
     if (r.ok) {
       outbox.markSent(row.id, { discordMessageId: r.messageId });

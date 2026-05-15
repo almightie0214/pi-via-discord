@@ -6,6 +6,8 @@ export type {
   JobLane,
   NotificationLine,
   OutboxKind,
+  OutgoingAttachment,
+  UsageTotals,
   RenderResult,
   ReplyState,
   SentInfo,

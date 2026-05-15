@@ -610,6 +610,11 @@ export const SPEC_SLASH_COMMANDS: readonly SlashCommandDefinition[] = [
           },
         ],
       },
+      {
+        name: "test-attach",
+        type: OPTION_TYPE.SUB_COMMAND,
+        description: "E2E test: send a tiny test attachment to this channel",
+      },
     ],
   },
 

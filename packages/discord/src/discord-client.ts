@@ -17,6 +17,7 @@ import type { Logger } from "@pi-via-discord/observability";
 import type { User } from "discord.js";
 import {
   ActionRowBuilder,
+  AttachmentBuilder,
   ButtonBuilder,
   ButtonStyle,
   Client,
@@ -38,6 +39,7 @@ interface SendableChannelLike {
     content: string;
     allowedMentions?: unknown;
     components?: unknown[];
+    files?: unknown[];
   }): Promise<{ id: string }>;
   messages: {
     fetch(id: string): Promise<{
@@ -45,6 +47,7 @@ interface SendableChannelLike {
         content: string;
         allowedMentions?: unknown;
         components?: unknown[];
+        files?: unknown[];
       }): Promise<unknown>;
     }>;
   };
@@ -77,6 +80,17 @@ export interface OutboxButton {
   readonly style: "primary" | "secondary" | "danger" | "success";
 }
 
+/**
+ * A file the sender uploads to Discord with the message. The bytes
+ * live on disk; the sender streams them via discord.js's
+ * `AttachmentBuilder(path, { name })`. Discord caps at 10 files /
+ * 25 MB total — caller must enforce.
+ */
+export interface OutboxFile {
+  readonly name: string;
+  readonly path: string;
+}
+
 export interface SendThreadMessageRequest {
   readonly threadId: string;
   readonly content: string;
@@ -89,6 +103,8 @@ export interface SendThreadMessageRequest {
   };
   /** Buttons to render as a single Discord ActionRow. Optional. */
   readonly buttons?: readonly OutboxButton[];
+  /** Files to attach to the message. See OutboxFile. */
+  readonly files?: readonly OutboxFile[];
 }
 
 export interface EditThreadMessageRequest {
@@ -96,6 +112,8 @@ export interface EditThreadMessageRequest {
   readonly messageId: string;
   readonly content: string;
   readonly allowedMentions?: SendThreadMessageRequest["allowedMentions"];
+  /** Files to attach when editing. discord.js appends to existing attachments. */
+  readonly files?: readonly OutboxFile[];
 }
 
 export type SendResult =
@@ -378,10 +396,12 @@ export function createDiscordClient(opts: DiscordClientOptions): DiscordClientWr
           return { ok: false, reason: "thread_not_found" };
         }
         const components = buildComponents(req.buttons);
+        const files = buildFiles(req.files);
         const message = await channel.send({
           content: req.content,
           allowedMentions: req.allowedMentions ?? { parse: [] },
           ...(components !== undefined ? { components } : {}),
+          ...(files !== undefined ? { files } : {}),
         });
         return { ok: true, messageId: message.id };
       } catch (err) {
@@ -400,9 +420,11 @@ export function createDiscordClient(opts: DiscordClientOptions): DiscordClientWr
           return { ok: false, reason: "thread_archived" };
         }
         const message = await channel.messages.fetch(req.messageId);
+        const files = buildFiles(req.files);
         await message.edit({
           content: req.content,
           allowedMentions: req.allowedMentions ?? { parse: [] },
+          ...(files !== undefined ? { files } : {}),
         });
         return { ok: true };
       } catch (err) {
@@ -472,6 +494,20 @@ function buildComponents(
     );
   }
   return [row.toJSON()];
+}
+
+/**
+ * Wrap each outbox file as a discord.js `AttachmentBuilder` that
+ * streams from disk at send time. Returns undefined when the list is
+ * missing or empty so callers can spread conditionally and never send
+ * `files: []`. Discord caps at 10 files / 25 MB per message; we clamp
+ * to 10 and let Discord's REST API reject oversize uploads (a 200 OK
+ * with no clamp would silently hide failures).
+ */
+function buildFiles(files: readonly OutboxFile[] | undefined): unknown[] | undefined {
+  if (files === undefined || files.length === 0) return undefined;
+  const clamped = files.slice(0, 10);
+  return clamped.map((f) => new AttachmentBuilder(f.path, { name: f.name }));
 }
 
 function buttonStyleOf(style: OutboxButton["style"]): ButtonStyle {

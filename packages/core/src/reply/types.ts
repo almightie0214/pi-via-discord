@@ -55,6 +55,23 @@ export interface NotificationLine {
 }
 
 /**
+ * A file the bot uploads to Discord alongside the reply text. The bytes
+ * already live on disk at `path` (by convention under
+ * `<paths.home>/outbound-attachments/<jobId>/`); the renderer just
+ * records the metadata and lets the outbox sender stream the bytes
+ * through discord.js's `AttachmentBuilder` at send time. The directory
+ * is cleaned up after the primary outbox row reports sent.
+ */
+export interface OutgoingAttachment {
+  /** Filename Discord shows in the message. Should include extension. */
+  readonly name: string;
+  /** Absolute path on disk; must remain readable until the outbox row reports sent. */
+  readonly path: string;
+  /** Optional MIME for logging / future filtering. Not sent to Discord. */
+  readonly contentType?: string;
+}
+
+/**
  * Per-job running totals of LLM usage, accumulated across every
  * assistant `message_end` event in the job. Rendered as one line at
  * finalize time so the operator can see how much each Discord turn
@@ -103,6 +120,13 @@ export interface ReplyState {
    * calls (or whose provider didn't report usage) skip the line.
    */
   accumulatedUsage: UsageTotals | null;
+  /**
+   * Files the bot will upload to Discord alongside this reply. Appended
+   * via `appendAttachment`; consumed by `finalize` which attaches them
+   * to the primary final outbox row. Discord caps at 10 files / 25 MB
+   * per message; the renderer enforces those limits at enqueue time.
+   */
+  readonly outgoingAttachments: OutgoingAttachment[];
   /**
    * Resolves the first time `attachSentCallback` reports the
    * `primary_initial` (or `continuation`) message has been delivered
