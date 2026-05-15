@@ -591,6 +591,25 @@ export const SPEC_SLASH_COMMANDS: readonly SlashCommandDefinition[] = [
         type: OPTION_TYPE.SUB_COMMAND,
         description: "git pull + npm run build, then exit 0 so supervisor restarts",
       },
+      {
+        name: "bot-log",
+        type: OPTION_TYPE.SUB_COMMAND,
+        description: "Tail the bot's own log file (pi-via-discord.log)",
+        options: [
+          {
+            name: "lines",
+            type: OPTION_TYPE.INTEGER,
+            description: "How many trailing lines (default 50, max 200)",
+            required: false,
+          },
+          {
+            name: "grep",
+            type: OPTION_TYPE.STRING,
+            description: "Filter lines containing this substring (case-insensitive)",
+            required: false,
+          },
+        ],
+      },
     ],
   },
 

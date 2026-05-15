@@ -1693,6 +1693,27 @@ const adminSelfUpdate: SlashCommandHandler = async ({ interaction, services }) =
   }, 1500);
 };
 
+const adminBotLog: SlashCommandHandler = async ({ interaction, services }) => {
+  if (!(await requireOwner(interaction, services))) return;
+  const requested = interaction.options.getInteger("lines") ?? 50;
+  const lines = Math.min(Math.max(requested, 1), 200);
+  const grep = interaction.options.getString("grep") ?? "";
+  const logPath = path.join(services.paths.jobLogsRoot, "pi-via-discord.log");
+  try {
+    const buf = await fsp.readFile(logPath, "utf8");
+    let allLines = buf.split(/\r?\n/);
+    if (grep !== "") {
+      const needle = grep.toLowerCase();
+      allLines = allLines.filter((l) => l.toLowerCase().includes(needle));
+    }
+    const tail = allLines.slice(-lines).join("\n");
+    const body = tail.length === 0 ? "(no matching lines)" : tail;
+    await interaction.editReply(asCodeBlock(body));
+  } catch (err) {
+    await interaction.editReply(`Could not read bot log: ${shortError(err)}`);
+  }
+};
+
 // ─── autocomplete registry ────────────────────────────────────────────────
 
 export type SlashAutocompleteHandler = (ctx: {
@@ -1811,6 +1832,7 @@ export function createHandlerRegistry(): Record<string, SlashCommandHandler> {
 
     "admin.pi-update": adminPiUpdate,
     "admin.self-update": adminSelfUpdate,
+    "admin.bot-log": adminBotLog,
 
     pwd: pwdCommand,
     logs: logsCommand,
