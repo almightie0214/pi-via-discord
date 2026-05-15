@@ -1723,6 +1723,81 @@ const adminTestAttach: SlashCommandHandler = async ({ interaction, services }) =
   }
 };
 
+/**
+ * Format one pino JSON log line as a human-readable single line:
+ *   `[HH:MM:SS.mmm] LEVEL  msg  k=v k=v`
+ * Mirrors observability/pretty-stream.ts but without ANSI colors
+ * (Discord doesn't render them) and as a pure function. Non-JSON
+ * lines pass through unchanged so partial buffers / mixed output
+ * still surface.
+ */
+function prettyLogLine(raw: string): string {
+  if (raw.length === 0) return raw;
+  let obj: Record<string, unknown>;
+  try {
+    obj = JSON.parse(raw);
+  } catch {
+    return raw;
+  }
+  const t =
+    typeof obj.time === "number" && Number.isFinite(obj.time) ? new Date(obj.time) : new Date();
+  const hh = String(t.getHours()).padStart(2, "0");
+  const mm = String(t.getMinutes()).padStart(2, "0");
+  const ss = String(t.getSeconds()).padStart(2, "0");
+  const ms = String(t.getMilliseconds()).padStart(3, "0");
+  const ts = `[${hh}:${mm}:${ss}.${ms}]`;
+  const level = (typeof obj.level === "string" ? obj.level : "info").toUpperCase().padEnd(5);
+  const msg = typeof obj.msg === "string" ? obj.msg : "";
+  const suppressed = new Set(["level", "time", "msg", "v", "pid", "hostname"]);
+  const fieldOrder = [
+    "stage",
+    "duration",
+    "jobId",
+    "workspaceId",
+    "projectId",
+    "threadId",
+    "userId",
+    "guildId",
+    "uiReqId",
+    "tool",
+    "action",
+    "decision",
+    "reason",
+    "name",
+    "path",
+    "target",
+    "err",
+    "error",
+  ];
+  const seen = new Set<string>();
+  const fields: string[] = [];
+  const formatValue = (v: unknown): string => {
+    if (v === null) return "null";
+    if (typeof v === "string") {
+      if (v.length > 120) return JSON.stringify(`${v.slice(0, 120)}…`);
+      if (/[\s"',]/.test(v)) return JSON.stringify(v);
+      return v;
+    }
+    if (typeof v === "number" || typeof v === "boolean") return String(v);
+    try {
+      const s = JSON.stringify(v);
+      return s.length > 120 ? `${s.slice(0, 119)}…` : s;
+    } catch {
+      return String(v);
+    }
+  };
+  for (const key of fieldOrder) {
+    if (suppressed.has(key) || !(key in obj)) continue;
+    fields.push(`${key}=${formatValue(obj[key])}`);
+    seen.add(key);
+  }
+  for (const key of Object.keys(obj)) {
+    if (suppressed.has(key) || seen.has(key)) continue;
+    fields.push(`${key}=${formatValue(obj[key])}`);
+  }
+  return fields.length > 0 ? `${ts} ${level} ${msg}  ${fields.join(" ")}` : `${ts} ${level} ${msg}`;
+}
+
 const adminBotLog: SlashCommandHandler = async ({ interaction, services }) => {
   if (!(await requireOwner(interaction, services))) return;
   const asFile = interaction.options.getBoolean("file") ?? false;
@@ -1739,7 +1814,8 @@ const adminBotLog: SlashCommandHandler = async ({ interaction, services }) => {
       const needle = grep.toLowerCase();
       allLines = allLines.filter((l) => l.toLowerCase().includes(needle));
     }
-    const tail = allLines.slice(-lines).join("\n");
+    const formattedLines = allLines.slice(-lines).map(prettyLogLine);
+    const tail = formattedLines.join("\n");
     const body = tail.length === 0 ? "(no matching lines)" : tail;
     if (!asFile) {
       await interaction.editReply(asCodeBlock(body));
