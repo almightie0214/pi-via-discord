@@ -54,6 +54,16 @@ export interface ReplyRendererPort {
     },
   ): void;
   appendThinking(jobId: string, delta: string): void;
+  /** docs/09 §4.x — accumulate LLM usage from a `message_end` assistant
+   * turn so the renderer can display a per-response token/cost footer. */
+  noteUsage?(
+    jobId: string,
+    info: {
+      provider: string;
+      model: string;
+      usage: unknown;
+    },
+  ): void;
   finalize(
     jobId: string,
     info: { status: string; exitCode: number | null },

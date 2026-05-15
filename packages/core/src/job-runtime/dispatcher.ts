@@ -971,7 +971,7 @@ export function createJobDispatcher(opts: CreateJobDispatcherOptions): JobDispat
             ) {
               const provider = typeof msg.provider === "string" ? msg.provider : "?";
               const model = typeof msg.model === "string" ? msg.model : "?";
-              reply.noteUsage(job.jobId, { provider, model, usage: msg.usage });
+              reply.noteUsage?.(job.jobId, { provider, model, usage: msg.usage });
             }
 
             // Surface provider-side model errors (quota, auth, validation,
