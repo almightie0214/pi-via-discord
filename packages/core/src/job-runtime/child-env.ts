@@ -75,6 +75,14 @@ export interface CreateChildEnvBuilderOptions {
    * with `--no-extensions` set on the command line.
    */
   readonly piChildHome: string;
+  /**
+   * Absolute path of the per-channel upload root. Surfaced to pi as
+   * `PI_VIA_DISCORD_UPLOADS_ROOT` so the model can resolve image
+   * paths via `$PI_VIA_DISCORD_UPLOADS_ROOT/<channelId>/<filename>`
+   * — see <uploadsRoot>/README.md for the layout. When omitted no
+   * env var is injected.
+   */
+  readonly uploadsRoot?: string;
   /** Override for tests. Defaults to `process.env`. */
   readonly sourceEnv?: NodeJS.ProcessEnv;
 }
@@ -160,6 +168,16 @@ export function createChildEnvBuilder(opts: CreateChildEnvBuilderOptions): Child
       // — it gives the MCP server (if invoked) an explicit anchor that
       // doesn't depend on the junction being intact.
       inject.WIKI_ROOT = worktreePath;
+
+      // Uploaded image dispatch — model resolves paths via
+      // $PI_VIA_DISCORD_UPLOADS_ROOT/<channelId>/<filename>. Channel
+      // id discovery is the model's job for now (ls the root, or
+      // the operator can mention it); the README at the root
+      // documents the convention so the model has a single source
+      // of truth instead of per-prompt path noise.
+      if (typeof opts.uploadsRoot === "string" && opts.uploadsRoot.length > 0) {
+        inject.PI_VIA_DISCORD_UPLOADS_ROOT = opts.uploadsRoot;
+      }
 
       // DCR-004: HOME override — final layer protecting against pi's
       // ~/.pi/agent/extensions/ auto-discovery even if --no-extensions is bypassed.

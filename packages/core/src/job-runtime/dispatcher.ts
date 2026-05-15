@@ -55,18 +55,11 @@ import { type Watchdog, createWatchdog } from "./watchdog.js";
 
 export type JobDispatcherRole = "owner" | "contributor" | "viewer";
 
-/** Image attachment to forward as vision input to pi's prompt RPC. */
-export interface DispatchImageInput {
-  readonly data: string; // base64
-  readonly mimeType: string;
-}
-
 export interface DispatchMutateJobOptions {
   readonly workspace: WorkspaceRow;
   readonly role: "owner" | "contributor";
   readonly batch: DebounceBatch;
   readonly riskRaised: boolean;
-  readonly images?: readonly DispatchImageInput[];
 }
 
 export interface DispatchReadJobOptions {
@@ -75,7 +68,6 @@ export interface DispatchReadJobOptions {
   readonly role: JobDispatcherRole;
   readonly classification: NLClassification;
   readonly content: string;
-  readonly images?: readonly DispatchImageInput[];
 }
 
 export interface CancelOptions {
@@ -145,6 +137,10 @@ export interface CreateJobDispatcherOptions {
    * parent-managed empty directory recreated/emptied at parent startup.
    */
   readonly piChildHome: string;
+  /** Absolute path to the per-channel image uploads root. Passed
+   * straight through to ChildEnvBuilder so pi children get
+   * `PI_VIA_DISCORD_UPLOADS_ROOT`. Omit to skip the env var. */
+  readonly uploadsRoot?: string;
   readonly sessionDirFor: (workspaceId: string) => string;
   readonly logPathFor: (workspaceId: string, jobId: string) => string;
   readonly createJobLogger?: (opts: {
@@ -197,7 +193,6 @@ interface ActiveJob {
     role: "owner" | "contributor";
     batch: DebounceBatch;
     riskRaised: boolean;
-    images: readonly DispatchImageInput[];
   };
   exitDone: Promise<void>;
   exitResolve: () => void;
@@ -426,6 +421,7 @@ export function createJobDispatcher(opts: CreateJobDispatcherOptions): JobDispat
     config,
     commitAuthor,
     piChildHome: opts.piChildHome,
+    ...(opts.uploadsRoot !== undefined ? { uploadsRoot: opts.uploadsRoot } : {}),
   });
   const rpcClientFactory = opts.createRpcClient ?? createPiRpcClient;
   const piPool: WorkspacePiPool = createWorkspacePiPool({
@@ -784,34 +780,14 @@ export function createJobDispatcher(opts: CreateJobDispatcherOptions): JobDispat
       riskRaised: job.originalReq.riskRaised,
       batch: job.originalReq.batch,
     });
-    // Forward any image attachments from the originating Discord
-    // message(s) to pi as vision input. Pi's `prompt` RPC accepts an
-    // `images: { type:"image", data:base64, mimeType }[]` parameter
-    // that vision-capable models (gpt-5.5, claude, gemini) consume
-    // directly — without this, the LLM only sees the text placeholder
-    // and tries to find a non-existent file on disk.
-    const piImages = job.originalReq.images.map((img) => ({
-      type: "image" as const,
-      data: img.data,
-      mimeType: img.mimeType,
-    }));
     logger.info(
-      {
-        jobId: job.jobId,
-        promptLen: prompt.length,
-        promptPreview: prompt.slice(0, 120),
-        imageCount: piImages.length,
-      },
+      { jobId: job.jobId, promptLen: prompt.length, promptPreview: prompt.slice(0, 120) },
       "sending prompt to pi",
     );
     try {
       await client.call(
         "prompt",
-        {
-          message: prompt,
-          streamingBehavior: "followUp",
-          ...(piImages.length > 0 ? { images: piImages } : {}),
-        },
+        { message: prompt, streamingBehavior: "followUp" },
         { timeoutMs: 0 },
       );
       logger.info({ jobId: job.jobId }, "prompt call returned (pi acknowledged)");
@@ -1581,7 +1557,6 @@ export function createJobDispatcher(opts: CreateJobDispatcherOptions): JobDispat
         role: req.role,
         batch: req.batch,
         riskRaised: req.riskRaised,
-        images: req.images ?? [],
       },
       exitDone: Promise.resolve(),
       exitResolve: () => {},

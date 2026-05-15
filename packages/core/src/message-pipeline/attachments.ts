@@ -264,85 +264,65 @@ export function createAttachmentProcessor(
             });
             continue;
           }
-          // Download bytes so pi can (a) consume the image as vision
-          // input via `prompt({ images: [...] })` for perception AND
-          // (b) hand the file to its own filesystem-aware tools
-          // (`read`, image-editing pipelines) — vision alone doesn't
-          // let the model produce a modified version.
-          //
-          // Disk save: <uploadsRoot>/<channelId>/<safeFilename>. Best-
-          // effort: any failure (no uploadsRoot/channelId, permission,
-          // ENOSPC) downgrades gracefully — vision still works and
-          // the inline text falls back to a vision-only hint.
+          // Disk-only flow: vision pass-through was removed (the
+          // model can't produce a modified image from base64 input
+          // anyway). Files live at <uploadsRoot>/<channelId>/<name>
+          // and the model reads them via its own `read` / bash /
+          // image-editing tools. Save failure becomes a hard reject
+          // surfaced to the operator — no point dispatching to pi
+          // when the prompt would reference a file that isn't there.
+          if (uploadsRoot === null) {
+            out.push({
+              attachmentId: att.id,
+              filename: safeFilename,
+              decision: "rejected",
+              reason: "uploads_root_unavailable",
+              size: att.size,
+              category,
+            });
+            continue;
+          }
+          if (typeof channelId !== "string" || channelId.length === 0) {
+            out.push({
+              attachmentId: att.id,
+              filename: safeFilename,
+              decision: "rejected",
+              reason: "no_channel_id",
+              size: att.size,
+              category,
+            });
+            continue;
+          }
           try {
-            const { bytes, contentType } = await downloadBinary(
-              att.url,
-              cfg.image.maxBytes,
-              fetchImpl,
+            const { bytes } = await downloadBinary(att.url, cfg.image.maxBytes, fetchImpl);
+            const uploadDir = path.join(uploadsRoot, channelId);
+            await fsp.mkdir(uploadDir, { recursive: true });
+            const absPath = path.join(uploadDir, safeFilename);
+            await fsp.writeFile(absPath, bytes);
+            opts.logger.debug(
+              { absPath, size: bytes.length },
+              "attachments: image saved to disk",
             );
-            const mimeType =
-              (att.contentType ?? "").trim() !== ""
-                ? (att.contentType as string)
-                : contentType !== ""
-                  ? contentType.split(";")[0]?.trim() ?? "application/octet-stream"
-                  : "application/octet-stream";
-            const base64 = Buffer.from(bytes).toString("base64");
-
-            let savedAbsPath: string | null = null;
-            if (
-              uploadsRoot !== null &&
-              typeof channelId === "string" &&
-              channelId.length > 0
-            ) {
-              try {
-                const uploadDir = path.join(uploadsRoot, channelId);
-                await fsp.mkdir(uploadDir, { recursive: true });
-                const absPath = path.join(uploadDir, safeFilename);
-                await fsp.writeFile(absPath, bytes);
-                savedAbsPath = absPath;
-                opts.logger.debug(
-                  { absPath, size: bytes.length },
-                  "attachments: image saved to disk",
-                );
-              } catch (writeErr) {
-                opts.logger.warn(
-                  {
-                    err: writeErr instanceof Error ? writeErr.message : String(writeErr),
-                    uploadsRoot,
-                    channelId,
-                    safeFilename,
-                  },
-                  "attachments: image disk write failed (vision still works)",
-                );
-              }
-            }
-
-            const inline =
-              savedAbsPath !== null
-                ? `[image: ${safeFilename} — saved to ${savedAbsPath} (absolute path, shared across all threads in this channel); also visible to you via vision]`
-                : `[image: ${safeFilename} — visible to you via vision]`;
-
             out.push({
               attachmentId: att.id,
               filename: safeFilename,
               decision: "accepted_inline",
               size: att.size,
               category,
-              inlineContent: inline,
-              imageDataBase64: base64,
-              imageMimeType: mimeType,
-              ...(savedAbsPath !== null ? { filePath: savedAbsPath } : {}),
+              inlineContent: `[image attached: ${safeFilename}]`,
+              filePath: absPath,
             });
           } catch (err) {
+            const msg = err instanceof Error ? err.message : String(err);
             opts.logger.warn(
-              { err: err instanceof Error ? err.message : String(err), attachmentId: att.id },
-              "image download failed",
+              { err: msg, attachmentId: att.id, channelId, safeFilename },
+              "attachments: image save failed",
             );
             out.push({
               attachmentId: att.id,
               filename: safeFilename,
               decision: "rejected",
-              reason: "download_failed",
+              reason: `save_failed: ${msg}`,
               size: att.size,
               category,
             });

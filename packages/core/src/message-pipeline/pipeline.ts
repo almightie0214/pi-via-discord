@@ -141,7 +141,6 @@ export function createMessagePipeline(opts: CreateMessagePipelineOptions): Messa
     nl: NLClassification,
     riskRaised: boolean,
     lane: Lane,
-    images: readonly { data: string; mimeType: string }[],
   ): Promise<void> {
     const persistedMsg: FilteredMessage = { ...msg, effectiveContent };
     switch (lane) {
@@ -163,7 +162,6 @@ export function createMessagePipeline(opts: CreateMessagePipelineOptions): Messa
           role,
           classification: nl,
           content: effectiveContent,
-          ...(images.length > 0 ? { images } : {}),
         });
         markInboxAcked(msg.messageId);
         break;
@@ -174,14 +172,12 @@ export function createMessagePipeline(opts: CreateMessagePipelineOptions): Messa
           authorId: msg.authorId,
           content: effectiveContent,
           receivedAt: Date.now(),
-          images,
           onFlush: async (batch) => {
             await jobDispatcher.dispatchMutateJob({
               workspace: ws,
               role,
               batch,
               riskRaised,
-              ...(batch.images.length > 0 ? { images: batch.images } : {}),
             });
             for (const id of batch.messageIds) markInboxAcked(id);
           },
@@ -349,10 +345,33 @@ export function createMessagePipeline(opts: CreateMessagePipelineOptions): Messa
       // pool, the channel itself for top-level messages.
       channelId: msg.parentChannelId ?? msg.channelId,
     });
-    // Images get the disk path baked into their inlineContent
-    // ("saved to <abs>") so the model can hand the file to its own
-    // editing tools. Vision input flows in parallel via
-    // dispatchImages below for perception.
+
+    // Short-circuit on image save failure: reply directly to the
+    // thread with the error and skip dispatching anything to pi.
+    // The user's prompt almost certainly references the image, so
+    // running it without the file would just confuse the model.
+    const failedImage = attachmentDecisions.find(
+      (a) => a.category === "image" && a.decision === "rejected",
+    );
+    if (failedImage !== undefined) {
+      try {
+        outbox.enqueue({
+          threadId: msg.channelId,
+          kind: "system_notice",
+          payload: {
+            text: `❌ 이미지 처리 실패 (\`${failedImage.filename}\`): ${failedImage.reason ?? "unknown"}`,
+            allowedMentions: { parse: [] },
+          },
+        });
+      } catch (err) {
+        logger.warn(
+          { err: err instanceof Error ? err.message : String(err), filename: failedImage.filename },
+          "image-save-failed notice enqueue failed",
+        );
+      }
+      return ignored("attachment_save_failed");
+    }
+
     const acceptedText = attachmentDecisions
       .filter((a) => a.decision === "accepted_inline" || a.decision === "truncated_summary")
       .map((a) => `Attached file: ${a.filename}\n${a.inlineContent ?? ""}`)
@@ -380,19 +399,6 @@ export function createMessagePipeline(opts: CreateMessagePipelineOptions): Messa
 
     persistInbox(msg, effectiveContent, routed.lane, ws.id);
 
-    // Collect image attachments to forward to pi as vision input.
-    const dispatchImages: { data: string; mimeType: string }[] = [];
-    for (const dec of attachmentDecisions) {
-      if (
-        dec.decision === "accepted_inline" &&
-        dec.category === "image" &&
-        typeof dec.imageDataBase64 === "string" &&
-        typeof dec.imageMimeType === "string"
-      ) {
-        dispatchImages.push({ data: dec.imageDataBase64, mimeType: dec.imageMimeType });
-      }
-    }
-
     await dispatchLane(
       msg,
       effectiveContent,
@@ -401,7 +407,6 @@ export function createMessagePipeline(opts: CreateMessagePipelineOptions): Messa
       nl,
       routed.riskRaised === true,
       routed.lane,
-      dispatchImages,
     );
 
     if (TEXT_LANES.has(routed.lane)) {
@@ -496,10 +501,6 @@ export function createMessagePipeline(opts: CreateMessagePipelineOptions): Messa
         nl,
         routed.riskRaised === true,
         routed.lane,
-        // Recovery-time replay path: original attachment bytes aren't
-        // re-downloadable (Discord CDN URLs expire), so no images are
-        // forwarded. User can re-upload if vision was needed.
-        [],
       );
     }
   }

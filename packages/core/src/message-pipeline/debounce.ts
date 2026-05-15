@@ -12,10 +12,6 @@ export interface DebounceWindow {
     content: string;
     receivedAt: number;
     onFlush: DebounceFlushHandler;
-    /** Image attachments on this message. Aggregated across the
-     * window and surfaced on DebounceBatch.images for the dispatcher
-     * to forward to pi as vision input. */
-    images?: readonly { data: string; mimeType: string }[];
   }): void;
   removeMessage(threadId: string, messageId: string): boolean;
   flushNow(threadId: string, reason: DebounceFlushReason): Promise<void>;
@@ -28,7 +24,6 @@ interface ActiveWindow {
   messageIds: string[];
   authorIds: string[];
   contents: string[];
-  images: { data: string; mimeType: string }[];
   startedAt: number;
   timer: NodeJS.Timeout;
   onFlush: DebounceFlushHandler;
@@ -59,7 +54,6 @@ export function createDebounceWindow(opts: CreateDebounceWindowOptions): Debounc
       combinedContent: w.contents.join("\n\n"),
       flushedAt: Date.now(),
       reason,
-      images: [...w.images],
     };
     flushedCount += 1;
     totalBatchSize += batch.messageIds.length;
@@ -82,15 +76,12 @@ export function createDebounceWindow(opts: CreateDebounceWindowOptions): Debounc
   }
 
   return {
-    add({ threadId, messageId, authorId, content, receivedAt, onFlush, images }) {
+    add({ threadId, messageId, authorId, content, receivedAt, onFlush }) {
       const existing = windows.get(threadId);
       if (existing !== undefined) {
         existing.messageIds.push(messageId);
         existing.authorIds.push(authorId);
         existing.contents.push(content);
-        if (images !== undefined && images.length > 0) {
-          existing.images.push(...images);
-        }
         const totalChars = existing.contents.reduce((s, c) => s + c.length, 0);
         if (
           existing.messageIds.length >= mcfg.maxBatchMessages ||
@@ -110,7 +101,6 @@ export function createDebounceWindow(opts: CreateDebounceWindowOptions): Debounc
         messageIds: [messageId],
         authorIds: [authorId],
         contents: [content],
-        images: images !== undefined ? [...images] : [],
         startedAt: receivedAt,
         timer: scheduleTimer(threadId),
         onFlush,
