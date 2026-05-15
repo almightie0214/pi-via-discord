@@ -344,19 +344,17 @@ export function createMessagePipeline(opts: CreateMessagePipelineOptions): Messa
       attachments: msg.attachments,
       workspaceId: ws.id,
       messageId: msg.messageId,
+      // Channel-level upload scope: parent channel id for thread
+      // messages so all sub-threads under one channel share the
+      // pool, the channel itself for top-level messages.
+      channelId: msg.parentChannelId ?? msg.channelId,
     });
-    // Images get forwarded to pi as vision input (see the
-    // dispatchImages collection below) — including the "[image
-    // attached: foo.jpg]" placeholder in the text prompt actively
-    // misleads the model into searching the filesystem for the
-    // file. Text/code attachments still need the inline content so
-    // the model can read them.
+    // Images get the disk path baked into their inlineContent
+    // ("saved to <abs>") so the model can hand the file to its own
+    // editing tools. Vision input flows in parallel via
+    // dispatchImages below for perception.
     const acceptedText = attachmentDecisions
-      .filter(
-        (a) =>
-          (a.decision === "accepted_inline" || a.decision === "truncated_summary") &&
-          a.category !== "image",
-      )
+      .filter((a) => a.decision === "accepted_inline" || a.decision === "truncated_summary")
       .map((a) => `Attached file: ${a.filename}\n${a.inlineContent ?? ""}`)
       .join("\n\n");
 

@@ -60,6 +60,23 @@ export async function main(argv: readonly string[]): Promise<number> {
 }
 
 async function startCommand(): Promise<number> {
+  // Process-level safety net. An unhandled rejection or throw in a
+  // background timer / extension callback would normally kill the
+  // bot — PM2 restarts, lockfile race, crash loop. Logging + staying
+  // alive is strictly better: the slash interface stays usable so
+  // the operator can diagnose via /admin bot-log instead of staring
+  // at a dead-and-restarting bot.
+  process.on("uncaughtException", (err: Error) => {
+    process.stderr.write(
+      `\n[uncaughtException] ${err.name}: ${err.message}\n${err.stack ?? "(no stack)"}\n`,
+    );
+  });
+  process.on("unhandledRejection", (reason: unknown) => {
+    const msg = reason instanceof Error ? `${reason.name}: ${reason.message}` : String(reason);
+    const stack = reason instanceof Error ? reason.stack ?? "(no stack)" : "(non-error)";
+    process.stderr.write(`\n[unhandledRejection] ${msg}\n${stack}\n`);
+  });
+
   let config: Config;
   try {
     config = loadConfigFromEnv();

@@ -1,3 +1,4 @@
+import * as fsp from "node:fs/promises";
 import * as path from "node:path";
 import type { Config } from "@pi-via-discord/config";
 import type { Logger } from "@pi-via-discord/observability";
@@ -11,6 +12,11 @@ export interface AttachmentProcessor {
     workspaceId: string;
     jobId?: string;
     messageId: string;
+    /** Discord channel id used to scope on-disk image uploads. For
+     * thread messages this should be the PARENT channel id so every
+     * sub-thread under the same channel shares an uploads pool. When
+     * omitted the disk save is skipped (vision input still flows). */
+    channelId?: string;
   }): Promise<AttachmentDecision[]>;
 }
 
@@ -20,6 +26,11 @@ export interface CreateAttachmentProcessorOptions {
   readonly logger: Logger;
   /** Optional override for tests. */
   readonly fetchImpl?: typeof fetch;
+  /** Absolute path under which per-channel image upload directories
+   * are created: `<uploadsRoot>/<channelId>/<filename>`. When omitted
+   * (or a non-string for any reason) the processor logs once and
+   * silently skips disk writes — vision input via base64 still works. */
+  readonly uploadsRoot?: string;
 }
 
 const CODE_EXT_RE =
@@ -157,12 +168,27 @@ export function createAttachmentProcessor(
 ): AttachmentProcessor {
   const cfg = opts.config.message.attachments;
   const fetchImpl = opts.fetchImpl ?? fetch;
+  // Defensive: validate uploadsRoot at construction time so we fail
+  // loud once at boot if it's missing/garbage, rather than silently
+  // every per-message at runtime. The previous round of this feature
+  // crashed bootstrap with "path argument must be string" when the
+  // root was undefined — guard early.
+  const uploadsRoot =
+    typeof opts.uploadsRoot === "string" && opts.uploadsRoot.length > 0
+      ? opts.uploadsRoot
+      : null;
+  if (uploadsRoot === null && opts.uploadsRoot !== undefined) {
+    opts.logger.warn(
+      { uploadsRoot: opts.uploadsRoot, type: typeof opts.uploadsRoot },
+      "attachments: uploadsRoot is not a usable string — disk save disabled",
+    );
+  }
   if (!cfg.enabled) {
     return { process: async () => [] };
   }
 
   return {
-    async process({ attachments }) {
+    async process({ attachments, channelId }) {
       const out: AttachmentDecision[] = [];
       for (const att of attachments) {
         const safeFilename = sanitizeFilename(att.filename, cfg.filenameMaxLen);
@@ -238,11 +264,16 @@ export function createAttachmentProcessor(
             });
             continue;
           }
-          // Download bytes so the dispatcher can hand them to pi's
-          // `prompt({ images: [...] })` for vision. Without this the
-          // model would only see the text placeholder and not the
-          // actual picture — pi's gpt-5.5 would then go fishing for
-          // a non-existent file on disk.
+          // Download bytes so pi can (a) consume the image as vision
+          // input via `prompt({ images: [...] })` for perception AND
+          // (b) hand the file to its own filesystem-aware tools
+          // (`read`, image-editing pipelines) — vision alone doesn't
+          // let the model produce a modified version.
+          //
+          // Disk save: <uploadsRoot>/<channelId>/<safeFilename>. Best-
+          // effort: any failure (no uploadsRoot/channelId, permission,
+          // ENOSPC) downgrades gracefully — vision still works and
+          // the inline text falls back to a vision-only hint.
           try {
             const { bytes, contentType } = await downloadBinary(
               att.url,
@@ -256,15 +287,51 @@ export function createAttachmentProcessor(
                   ? contentType.split(";")[0]?.trim() ?? "application/octet-stream"
                   : "application/octet-stream";
             const base64 = Buffer.from(bytes).toString("base64");
+
+            let savedAbsPath: string | null = null;
+            if (
+              uploadsRoot !== null &&
+              typeof channelId === "string" &&
+              channelId.length > 0
+            ) {
+              try {
+                const uploadDir = path.join(uploadsRoot, channelId);
+                await fsp.mkdir(uploadDir, { recursive: true });
+                const absPath = path.join(uploadDir, safeFilename);
+                await fsp.writeFile(absPath, bytes);
+                savedAbsPath = absPath;
+                opts.logger.debug(
+                  { absPath, size: bytes.length },
+                  "attachments: image saved to disk",
+                );
+              } catch (writeErr) {
+                opts.logger.warn(
+                  {
+                    err: writeErr instanceof Error ? writeErr.message : String(writeErr),
+                    uploadsRoot,
+                    channelId,
+                    safeFilename,
+                  },
+                  "attachments: image disk write failed (vision still works)",
+                );
+              }
+            }
+
+            const inline =
+              savedAbsPath !== null
+                ? `[image: ${safeFilename} — saved to ${savedAbsPath} (absolute path, shared across all threads in this channel); also visible to you via vision]`
+                : `[image: ${safeFilename} — visible to you via vision]`;
+
             out.push({
               attachmentId: att.id,
               filename: safeFilename,
               decision: "accepted_inline",
               size: att.size,
               category,
-              inlineContent: `[image attached: ${safeFilename}]`,
+              inlineContent: inline,
               imageDataBase64: base64,
               imageMimeType: mimeType,
+              ...(savedAbsPath !== null ? { filePath: savedAbsPath } : {}),
             });
           } catch (err) {
             opts.logger.warn(

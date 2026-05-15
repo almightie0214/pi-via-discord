@@ -834,7 +834,32 @@ export async function bootstrap(opts: BootstrapOptions = {}): Promise<BootContex
   const nlClassifier = createNLClassifier({ patterns: [], config });
   const laneRouter = createLaneRouter({ config, logger });
   const debounce = createDebounceWindow({ config, logger });
-  const attachments = createAttachmentProcessor({ config, redaction, logger });
+  // Per-channel image uploads land here. Defensive build so a weird
+  // paths.home (non-string) doesn't crash bootstrap with "path
+  // argument must be string" — fall back to undefined and let the
+  // attachments processor downgrade to vision-only.
+  let uploadsRoot: string | undefined;
+  if (typeof paths.home === "string" && paths.home.length > 0) {
+    try {
+      uploadsRoot = path.join(paths.home, ".discord-uploaded");
+    } catch (err) {
+      logger.warn(
+        { err: err instanceof Error ? err.message : String(err), home: paths.home },
+        "bootstrap: failed to build uploadsRoot (vision-only image flow)",
+      );
+    }
+  } else {
+    logger.warn(
+      { home: paths.home, type: typeof paths.home },
+      "bootstrap: paths.home is not a usable string — uploadsRoot disabled",
+    );
+  }
+  const attachments = createAttachmentProcessor({
+    config,
+    redaction,
+    logger,
+    ...(uploadsRoot !== undefined ? { uploadsRoot } : {}),
+  });
   const controlBus = createControlBus({ db, jobDispatcher, logger });
 
   const messagePipeline = createMessagePipeline({
