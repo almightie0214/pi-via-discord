@@ -79,7 +79,8 @@ export type IgnoreReason =
   | "lane_ignored"
   | "lane_negation"
   | "adopt_confirm_pending"
-  | "deleted_message";
+  | "deleted_message"
+  | "attachment_save_failed";
 
 export interface LaneClassification {
   readonly lane: Lane;
