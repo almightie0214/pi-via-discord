@@ -410,7 +410,7 @@ export function createJobDispatcher(opts: CreateJobDispatcherOptions): JobDispat
   const workspaces: WorkspaceRepo = createWorkspaceRepo(db);
   const projects: ProjectRepo = createProjectRepo(db);
   const approval = opts.approval ?? new NoopApprovalService();
-  const reply = opts.reply ?? new NoopReplyRenderer();
+  const reply: ReplyRendererPort = opts.reply ?? new NoopReplyRenderer();
   const watchdog: Watchdog = createWatchdog({ logger });
   const childEnv: ChildEnvBuilder = createChildEnvBuilder({
     platform,
