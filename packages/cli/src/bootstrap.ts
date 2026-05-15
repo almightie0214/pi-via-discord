@@ -813,6 +813,7 @@ export async function bootstrap(opts: BootstrapOptions = {}): Promise<BootContex
       "bootstrap: paths.home is not a usable string — uploadsRoot disabled",
     );
   }
+  logger.info({ uploadsRoot }, "bootstrap: uploadsRoot resolved");
 
   const jobDispatcher = createJobDispatcher({
     db,
