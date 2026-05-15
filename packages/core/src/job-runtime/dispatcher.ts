@@ -431,6 +431,13 @@ export function createJobDispatcher(opts: CreateJobDispatcherOptions): JobDispat
   const globalReady: ActiveJob[] = [];
   const recentDispatches = new Map<string, number>();
   const jobsWithTextDelta = new Set<string>();
+  // Per-job active thinking phase. Pi emits thinking_start →
+  // thinking_delta × N → thinking_end; we synthesize a tool-trace
+  // entry so the operator sees "⏳ thinking" while it's running and
+  // "✓ thinking (Xs)" when it ends. Cleared on child exit so a
+  // crashed job doesn't leak a forever-thinking entry on the next
+  // workspace reuse.
+  const activeThinking = new Map<string, { id: string; startedAt: number }>();
   let globalRunning = 0;
   let shuttingDown = false;
 
@@ -1185,9 +1192,34 @@ export function createJobDispatcher(opts: CreateJobDispatcherOptions): JobDispat
       case "toolcall_start":
       case "toolcall_delta":
       case "toolcall_end":
-      case "thinking_start":
-      case "thinking_end":
         break;
+      case "thinking_start": {
+        // Synthesize a tool-trace entry so Discord shows "⏳ thinking"
+        // in the in-progress bubble. The thinking_end arm below
+        // converts it to "✓ thinking (Xs)" once pi closes the phase.
+        const id = `thinking-${job.jobId}-${Date.now()}`;
+        activeThinking.set(job.jobId, { id, startedAt: Date.now() });
+        reply.appendToolStart(job.jobId, {
+          toolCallId: id,
+          toolName: "thinking",
+          argsSummary: "",
+        });
+        break;
+      }
+      case "thinking_end": {
+        const active = activeThinking.get(job.jobId);
+        if (active !== undefined) {
+          activeThinking.delete(job.jobId);
+          reply.appendToolFinish(job.jobId, {
+            toolCallId: active.id,
+            toolName: "thinking",
+            durationMs: Date.now() - active.startedAt,
+            ok: true,
+            resultPreview: "",
+          });
+        }
+        break;
+      }
       case "tool_call": {
         const toolCallId = typeof ameRec.toolCallId === "string" ? ameRec.toolCallId : ulid();
         const toolName = typeof ameRec.toolName === "string" ? ameRec.toolName : "unknown";
@@ -1224,11 +1256,11 @@ export function createJobDispatcher(opts: CreateJobDispatcherOptions): JobDispat
         });
         break;
       }
-      // Pi 0.74+ added `thinking_delta` for streaming reasoning tokens
-      // (previously only `thinking` arrived once per turn). Both route
-      // to appendThinking — the renderer gates on config.reply.showThinking
-      // so this stays off Discord by default; we just need to keep them
-      // out of the default warn arm or every reasoning turn spams the log.
+      // The visible "thinking" indicator lives on the tool-trace via
+      // the thinking_start/end arms above. These streaming delta events
+      // would otherwise spam the warn arm — appendThinking is still
+      // called (it's gated on config.reply.showThinking so it's a no-op
+      // by default) for any operator that wants the raw reasoning text.
       case "thinking":
       case "thinking_delta":
         reply.appendThinking(job.jobId, typeof ameRec.delta === "string" ? ameRec.delta : "");
@@ -1247,6 +1279,7 @@ export function createJobDispatcher(opts: CreateJobDispatcherOptions): JobDispat
 
   function handleChildExit(job: ActiveJob, exitInfo: ChildExitInfo): void {
     jobsWithTextDelta.delete(job.jobId);
+    activeThinking.delete(job.jobId);
     watchdog.disarm(job.jobId);
 
     const finalStatus = deriveFinalStatus(job, exitInfo);
