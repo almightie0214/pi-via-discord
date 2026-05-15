@@ -1725,8 +1725,11 @@ const adminTestAttach: SlashCommandHandler = async ({ interaction, services }) =
 
 const adminBotLog: SlashCommandHandler = async ({ interaction, services }) => {
   if (!(await requireOwner(interaction, services))) return;
+  const asFile = interaction.options.getBoolean("file") ?? false;
   const requested = interaction.options.getInteger("lines") ?? 50;
-  const lines = Math.min(Math.max(requested, 1), 200);
+  // File mode bypasses the inline 2000-char cap so we raise the line
+  // ceiling. Inline mode keeps the old 200 cap.
+  const lines = Math.min(Math.max(requested, 1), asFile ? 5000 : 200);
   const grep = interaction.options.getString("grep") ?? "";
   const logPath = path.join(services.paths.jobLogsRoot, "pi-via-discord.log");
   try {
@@ -1738,7 +1741,37 @@ const adminBotLog: SlashCommandHandler = async ({ interaction, services }) => {
     }
     const tail = allLines.slice(-lines).join("\n");
     const body = tail.length === 0 ? "(no matching lines)" : tail;
-    await interaction.editReply(asCodeBlock(body));
+    if (!asFile) {
+      await interaction.editReply(asCodeBlock(body));
+      return;
+    }
+    const channel = interaction.channel;
+    if (
+      channel === null ||
+      !("send" in channel) ||
+      typeof (channel as { send?: unknown }).send !== "function"
+    ) {
+      await interaction.editReply("❌ this channel is not send-capable for file attachments");
+      return;
+    }
+    const stamp = new Date().toISOString().replace(/[:.]/g, "-");
+    const filename = `bot-log-${stamp}.txt`;
+    const header =
+      `# pi-via-discord bot log\n` +
+      `# file: ${logPath}\n` +
+      `# lines: ${allLines.length === 0 ? 0 : tail.split(/\r?\n/).length} of ${grep !== "" ? `matching "${grep}"` : "tail"} (requested ${lines})\n` +
+      `# captured: ${new Date().toISOString()}\n\n`;
+    const attachmentBuffer = Buffer.from(header + body, "utf8");
+    try {
+      await (channel as { send: (opts: unknown) => Promise<unknown> }).send({
+        content: `📄 bot log (${attachmentBuffer.length.toLocaleString()} bytes)`,
+        files: [new AttachmentBuilder(attachmentBuffer, { name: filename })],
+      });
+      await interaction.editReply(`Sent as \`${filename}\`.`);
+    } catch (err) {
+      services.logger.warn({ err: shortError(err) }, "admin bot-log: file send failed");
+      await interaction.editReply(`❌ file send failed: ${shortError(err)}`);
+    }
   } catch (err) {
     await interaction.editReply(`Could not read bot log: ${shortError(err)}`);
   }

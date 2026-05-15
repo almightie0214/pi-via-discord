@@ -599,13 +599,19 @@ export const SPEC_SLASH_COMMANDS: readonly SlashCommandDefinition[] = [
           {
             name: "lines",
             type: OPTION_TYPE.INTEGER,
-            description: "How many trailing lines (default 50, max 200)",
+            description: "How many trailing lines (default 50, max 5000 when file:true)",
             required: false,
           },
           {
             name: "grep",
             type: OPTION_TYPE.STRING,
             description: "Filter lines containing this substring (case-insensitive)",
+            required: false,
+          },
+          {
+            name: "file",
+            type: OPTION_TYPE.BOOLEAN,
+            description: "Send as .txt attachment instead of inline (bypasses Discord 2000-char limit)",
             required: false,
           },
         ],
