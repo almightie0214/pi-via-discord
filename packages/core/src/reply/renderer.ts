@@ -3,6 +3,7 @@
 import type { Config } from "@pi-via-discord/config";
 import type { Logger, MetricsRegistry } from "@pi-via-discord/observability";
 import { type CompiledPatternSet, redactString } from "@pi-via-discord/redaction";
+import type { CodexUsageProbe, CodexUsageSnapshot } from "../job-runtime/codex-usage-probe.js";
 import { buildAllowedMentions } from "./mentions.js";
 import type { OutboxService, SentInfo } from "./outbox.js";
 import { renderToolTrace } from "./tool-trace.js";
@@ -112,10 +113,18 @@ export interface CreateReplyRendererOptions {
   readonly metrics: MetricsRegistry;
   readonly redaction: CompiledPatternSet;
   readonly outbox: OutboxService;
+  /**
+   * Optional probe for Codex/ChatGPT subscription usage. When supplied
+   * and the job's last assistant turn used an `openai-codex` provider,
+   * `formatFinalText` appends a "5h X% / W Y%" line under the
+   * per-turn token/cost line — same data patlux/pi-chatgpt-limit shows
+   * in the pi CLI footer.
+   */
+  readonly codexUsageProbe?: CodexUsageProbe;
 }
 
 export function createReplyRenderer(opts: CreateReplyRendererOptions): ReplyRenderer {
-  const { config, logger, metrics, redaction, outbox } = opts;
+  const { config, logger, metrics, redaction, outbox, codexUsageProbe } = opts;
   const coalesce = config.reply.coalesce;
 
   const states = new Map<string, ReplyState>();
@@ -206,6 +215,37 @@ export function createReplyRenderer(opts: CreateReplyRendererOptions): ReplyRend
     return `$${n.toFixed(2)}`;
   }
 
+  function isCodexProvider(provider: string): boolean {
+    return /^openai-codex(?:-\d+)?$/.test(provider);
+  }
+
+  function formatResetShort(resetAtSec: number | null): string {
+    if (resetAtSec === null) return "?";
+    const minutes = Math.max(0, Math.round((resetAtSec * 1000 - Date.now()) / 60_000));
+    const days = Math.floor(minutes / (60 * 24));
+    const hours = Math.floor((minutes % (60 * 24)) / 60);
+    if (days > 0) return `~${days}d`;
+    if (hours > 0) return `~${hours}h`;
+    return `~${minutes}m`;
+  }
+
+  function renderCodexSubLine(snapshot: CodexUsageSnapshot): string | null {
+    const parts: string[] = [];
+    if (snapshot.fiveHour !== null) {
+      parts.push(
+        `5h ${Math.round(snapshot.fiveHour.usedPercent)}% (${formatResetShort(snapshot.fiveHour.resetAt)})`,
+      );
+    }
+    if (snapshot.weekly !== null) {
+      parts.push(
+        `W ${Math.round(snapshot.weekly.usedPercent)}% (${formatResetShort(snapshot.weekly.resetAt)})`,
+      );
+    }
+    if (parts.length === 0) return null;
+    const plan = snapshot.planType !== null ? ` · ${snapshot.planType}` : "";
+    return `🪙 Codex sub${plan} · ${parts.join(" / ")}`;
+  }
+
   function renderUsageLine(u: UsageTotals): string {
     const parts: string[] = [];
     parts.push(`in ${formatTokenCount(u.inputTokens)}`);
@@ -265,6 +305,16 @@ export function createReplyRenderer(opts: CreateReplyRendererOptions): ReplyRend
     if (state.accumulatedUsage !== null) {
       parts.push("");
       parts.push(renderUsageLine(state.accumulatedUsage));
+      if (
+        codexUsageProbe !== undefined &&
+        isCodexProvider(state.accumulatedUsage.provider)
+      ) {
+        const snapshot = codexUsageProbe.getCached();
+        if (snapshot !== null) {
+          const subLine = renderCodexSubLine(snapshot);
+          if (subLine !== null) parts.push(subLine);
+        }
+      }
     }
     parts.push("");
     parts.push(`_${summary}_`);

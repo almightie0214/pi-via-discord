@@ -93,3 +93,11 @@ export {
   type ControlBus,
   type CreateControlBusOptions,
 } from "./control-bus.js";
+
+export {
+  createCodexUsageProbe,
+  type CodexUsageProbe,
+  type CodexUsageSnapshot,
+  type CodexUsageWindow,
+  type CreateCodexUsageProbeOptions,
+} from "./codex-usage-probe.js";

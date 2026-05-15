@@ -37,6 +37,7 @@ import {
   createAttachmentProcessor,
   createControlBus,
   createDebounceWindow,
+  createCodexUsageProbe,
   createJobDispatcher,
   createLaneRouter,
   createMessagePipeline,
@@ -777,7 +778,19 @@ export async function bootstrap(opts: BootstrapOptions = {}): Promise<BootContex
   });
 
   const outbox = createOutboxService({ db, config, logger });
-  const reply = createReplyRenderer({ config, logger, metrics, redaction, outbox });
+  // Background probe for codex/ChatGPT subscription usage. Polls every
+  // 60 s so the reply renderer can append "5h X% / W Y%" under each
+  // codex turn without adding latency to the reply path.
+  const codexUsageProbe = createCodexUsageProbe({ logger });
+  codexUsageProbe.start(60_000);
+  const reply = createReplyRenderer({
+    config,
+    logger,
+    metrics,
+    redaction,
+    outbox,
+    codexUsageProbe,
+  });
   replyRef = reply;
 
   const policyExtensionPath = opts.policyExtensionPath ?? POLICY_EXTENSION_PATH;
@@ -881,6 +894,14 @@ export async function bootstrap(opts: BootstrapOptions = {}): Promise<BootContex
       logger.warn(
         { err: err instanceof Error ? err.message : String(err) },
         "dispatcher shutdown failed",
+      );
+    }
+    try {
+      codexUsageProbe.stop();
+    } catch (err) {
+      logger.warn(
+        { err: err instanceof Error ? err.message : String(err) },
+        "codex usage probe stop failed",
       );
     }
     try {
