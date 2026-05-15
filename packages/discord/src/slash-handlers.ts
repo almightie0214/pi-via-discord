@@ -1648,15 +1648,20 @@ const adminSelfUpdate: SlashCommandHandler = async ({ interaction, services }) =
   // block the restart itself.
   try {
     const ws = services.workspace.getByThread(interaction.channelId);
-    await writeSelfUpdateMarker(services.paths.home, {
+    const markerPayload = {
       threadId: interaction.channelId,
       workspaceId: ws?.id ?? null,
       requestedBy: interaction.user.id,
       writtenAt: Date.now(),
-    });
+    };
+    await writeSelfUpdateMarker(services.paths.home, markerPayload);
+    services.logger.info(
+      { home: services.paths.home, ...markerPayload },
+      "admin self-update: marker written",
+    );
   } catch (err) {
     services.logger.warn(
-      { err: shortError(err) },
+      { err: shortError(err), home: services.paths.home },
       "admin self-update: marker write failed (restart will proceed without recovery hint)",
     );
   }
