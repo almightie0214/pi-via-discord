@@ -177,15 +177,6 @@ export function createChildEnvBuilder(opts: CreateChildEnvBuilderOptions): Child
       // of truth instead of per-prompt path noise.
       if (typeof opts.uploadsRoot === "string" && opts.uploadsRoot.length > 0) {
         inject.PI_VIA_DISCORD_UPLOADS_ROOT = opts.uploadsRoot;
-      } else {
-        // Diagnostic: if the env var isn't reaching the pi child, this
-        // log line tells us whether the option arrived at this layer.
-        // Surfaces as a warn on every child spawn for the duration of
-        // diagnosis — remove once stable.
-        const proc = (globalThis as { process: { stderr: { write(s: string): void } } }).process;
-        proc.stderr.write(
-          `[child-env] WARN PI_VIA_DISCORD_UPLOADS_ROOT not injected — opts.uploadsRoot=${JSON.stringify(opts.uploadsRoot)} type=${typeof opts.uploadsRoot}\n`,
-        );
       }
 
       // DCR-004: HOME override — final layer protecting against pi's

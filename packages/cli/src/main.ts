@@ -256,10 +256,6 @@ async function startCommand(): Promise<number> {
   // "back up" confirmation so `/pi`-family slash commands work
   // without the operator having to send a tap message first.
   void (async () => {
-    boot.services.logger.info(
-      { home: boot.config.paths.home },
-      "self-update recovery: starting",
-    );
     try {
       let marker: Awaited<ReturnType<typeof readAndConsumeSelfUpdateMarker>>;
       try {
@@ -271,19 +267,7 @@ async function startCommand(): Promise<number> {
         );
         return;
       }
-      if (marker === null) {
-        boot.services.logger.info({}, "self-update recovery: no marker — normal start");
-        return;
-      }
-      boot.services.logger.info(
-        {
-          threadId: marker.threadId,
-          workspaceId: marker.workspaceId,
-          requestedBy: marker.requestedBy,
-          writtenAt: marker.writtenAt,
-        },
-        "self-update recovery: marker found — prewarming",
-      );
+      if (marker === null) return;
       const startedAt = Date.now();
       let prewarmResult: { ok: true } | { ok: false; error: string } | null = null;
       if (marker.workspaceId !== null) {
@@ -298,15 +282,6 @@ async function startCommand(): Promise<number> {
             error: `prewarm threw: ${err instanceof Error ? err.message : String(err)}`,
           };
         }
-        boot.services.logger.info(
-          { workspaceId: marker.workspaceId, prewarmResult },
-          "self-update recovery: prewarm done",
-        );
-      } else {
-        boot.services.logger.info(
-          {},
-          "self-update recovery: marker.workspaceId is null — skipping prewarm",
-        );
       }
       const elapsedSec = ((Date.now() - startedAt) / 1000).toFixed(1);
       let body: string;
@@ -318,14 +293,19 @@ async function startCommand(): Promise<number> {
         const err = prewarmResult !== null && !prewarmResult.ok ? prewarmResult.error : "unknown";
         body = `♻️ \`/admin self-update\` 완료 — 봇은 돌아왔는데 pi prewarm 실패: \`${err}\`. 메시지 한 번 보내면 다음 spawn 때 다시 시도됨.`;
       }
+      boot.services.logger.info(
+        {
+          threadId: marker.threadId,
+          workspaceId: marker.workspaceId,
+          prewarmOk: prewarmResult?.ok ?? null,
+          elapsedSec,
+        },
+        "self-update recovery: posting message",
+      );
       try {
         const channel = await wrapper.client.channels.fetch(marker.threadId);
         if (channel !== null && "send" in channel && typeof channel.send === "function") {
           await (channel as { send: (content: string) => Promise<unknown> }).send(body);
-          boot.services.logger.info(
-            { threadId: marker.threadId, bodyPreview: body.slice(0, 80) },
-            "self-update recovery: posted message",
-          );
         } else {
           boot.services.logger.warn(
             { threadId: marker.threadId, channelType: channel?.type },
