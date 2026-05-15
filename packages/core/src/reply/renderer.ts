@@ -229,16 +229,20 @@ export function createReplyRenderer(opts: CreateReplyRendererOptions): ReplyRend
     return `~${minutes}m`;
   }
 
+  function remainingPercent(usedPercent: number): number {
+    return Math.round(Math.max(0, Math.min(100, 100 - usedPercent)));
+  }
+
   function renderCodexSubLine(snapshot: CodexUsageSnapshot): string | null {
     const parts: string[] = [];
     if (snapshot.fiveHour !== null) {
       parts.push(
-        `5h ${Math.round(snapshot.fiveHour.usedPercent)}% (${formatResetShort(snapshot.fiveHour.resetAt)})`,
+        `5h ${remainingPercent(snapshot.fiveHour.usedPercent)}% left (${formatResetShort(snapshot.fiveHour.resetAt)})`,
       );
     }
     if (snapshot.weekly !== null) {
       parts.push(
-        `W ${Math.round(snapshot.weekly.usedPercent)}% (${formatResetShort(snapshot.weekly.resetAt)})`,
+        `W ${remainingPercent(snapshot.weekly.usedPercent)}% left (${formatResetShort(snapshot.weekly.resetAt)})`,
       );
     }
     if (parts.length === 0) return null;
