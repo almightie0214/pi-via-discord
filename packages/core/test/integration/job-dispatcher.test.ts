@@ -366,6 +366,7 @@ function makeBatch(): DebounceBatch {
     combinedContent: "commit the changes",
     flushedAt: Date.now(),
     reason: "timeout",
+    images: [],
   };
 }
 

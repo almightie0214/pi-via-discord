@@ -141,6 +141,7 @@ export function createMessagePipeline(opts: CreateMessagePipelineOptions): Messa
     nl: NLClassification,
     riskRaised: boolean,
     lane: Lane,
+    images: readonly { data: string; mimeType: string }[],
   ): Promise<void> {
     const persistedMsg: FilteredMessage = { ...msg, effectiveContent };
     switch (lane) {
@@ -162,6 +163,7 @@ export function createMessagePipeline(opts: CreateMessagePipelineOptions): Messa
           role,
           classification: nl,
           content: effectiveContent,
+          ...(images.length > 0 ? { images } : {}),
         });
         markInboxAcked(msg.messageId);
         break;
@@ -172,12 +174,14 @@ export function createMessagePipeline(opts: CreateMessagePipelineOptions): Messa
           authorId: msg.authorId,
           content: effectiveContent,
           receivedAt: Date.now(),
+          images,
           onFlush: async (batch) => {
             await jobDispatcher.dispatchMutateJob({
               workspace: ws,
               role,
               batch,
               riskRaised,
+              ...(batch.images.length > 0 ? { images: batch.images } : {}),
             });
             for (const id of batch.messageIds) markInboxAcked(id);
           },
@@ -368,6 +372,19 @@ export function createMessagePipeline(opts: CreateMessagePipelineOptions): Messa
 
     persistInbox(msg, effectiveContent, routed.lane, ws.id);
 
+    // Collect image attachments to forward to pi as vision input.
+    const dispatchImages: { data: string; mimeType: string }[] = [];
+    for (const dec of attachmentDecisions) {
+      if (
+        dec.decision === "accepted_inline" &&
+        dec.category === "image" &&
+        typeof dec.imageDataBase64 === "string" &&
+        typeof dec.imageMimeType === "string"
+      ) {
+        dispatchImages.push({ data: dec.imageDataBase64, mimeType: dec.imageMimeType });
+      }
+    }
+
     await dispatchLane(
       msg,
       effectiveContent,
@@ -376,6 +393,7 @@ export function createMessagePipeline(opts: CreateMessagePipelineOptions): Messa
       nl,
       routed.riskRaised === true,
       routed.lane,
+      dispatchImages,
     );
 
     if (TEXT_LANES.has(routed.lane)) {
@@ -470,6 +488,10 @@ export function createMessagePipeline(opts: CreateMessagePipelineOptions): Messa
         nl,
         routed.riskRaised === true,
         routed.lane,
+        // Recovery-time replay path: original attachment bytes aren't
+        // re-downloadable (Discord CDN URLs expire), so no images are
+        // forwarded. User can re-upload if vision was needed.
+        [],
       );
     }
   }

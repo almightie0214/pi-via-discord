@@ -62,6 +62,50 @@ function categorize(att: IncomingAttachment): AttachmentCategory {
   return "binary";
 }
 
+/**
+ * Download up to `maxBytes` of binary content from a URL. Returns
+ * { bytes, contentType } — the contentType is the response header
+ * (used as a tie-breaker when the attachment's declared mime is
+ * vague). Stops reading once the cap is hit; returns the partial.
+ */
+async function downloadBinary(
+  url: string,
+  maxBytes: number,
+  fetchImpl: typeof fetch,
+): Promise<{ bytes: Uint8Array; contentType: string }> {
+  const response = await fetchImpl(url);
+  if (!response.ok) {
+    throw new AttachmentDownloadFailed(`attachment download failed: ${response.status}`);
+  }
+  const contentType = response.headers.get("content-type") ?? "";
+  const reader = response.body?.getReader();
+  if (!reader) {
+    const buf = await response.arrayBuffer();
+    const clipped = buf.byteLength > maxBytes ? buf.slice(0, maxBytes) : buf;
+    return { bytes: new Uint8Array(clipped), contentType };
+  }
+  const chunks: Uint8Array[] = [];
+  let total = 0;
+  for (;;) {
+    const { done, value } = await reader.read();
+    if (done) break;
+    if (value === undefined) continue;
+    chunks.push(value);
+    total += value.length;
+    if (total > maxBytes) {
+      await reader.cancel().catch(() => {});
+      break;
+    }
+  }
+  const merged = new Uint8Array(total);
+  let offset = 0;
+  for (const c of chunks) {
+    merged.set(c, offset);
+    offset += c.length;
+  }
+  return { bytes: merged, contentType };
+}
+
 async function downloadText(
   url: string,
   maxBytes: number,
@@ -194,14 +238,48 @@ export function createAttachmentProcessor(
             });
             continue;
           }
-          out.push({
-            attachmentId: att.id,
-            filename: safeFilename,
-            decision: "accepted_inline",
-            size: att.size,
-            category,
-            inlineContent: `[image attached: ${safeFilename}]`,
-          });
+          // Download bytes so the dispatcher can hand them to pi's
+          // `prompt({ images: [...] })` for vision. Without this the
+          // model would only see the text placeholder and not the
+          // actual picture — pi's gpt-5.5 would then go fishing for
+          // a non-existent file on disk.
+          try {
+            const { bytes, contentType } = await downloadBinary(
+              att.url,
+              cfg.image.maxBytes,
+              fetchImpl,
+            );
+            const mimeType =
+              (att.contentType ?? "").trim() !== ""
+                ? (att.contentType as string)
+                : contentType !== ""
+                  ? contentType.split(";")[0]?.trim() ?? "application/octet-stream"
+                  : "application/octet-stream";
+            const base64 = Buffer.from(bytes).toString("base64");
+            out.push({
+              attachmentId: att.id,
+              filename: safeFilename,
+              decision: "accepted_inline",
+              size: att.size,
+              category,
+              inlineContent: `[image attached: ${safeFilename}]`,
+              imageDataBase64: base64,
+              imageMimeType: mimeType,
+            });
+          } catch (err) {
+            opts.logger.warn(
+              { err: err instanceof Error ? err.message : String(err), attachmentId: att.id },
+              "image download failed",
+            );
+            out.push({
+              attachmentId: att.id,
+              filename: safeFilename,
+              decision: "rejected",
+              reason: "download_failed",
+              size: att.size,
+              category,
+            });
+          }
           continue;
         }
 

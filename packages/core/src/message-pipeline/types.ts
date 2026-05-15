@@ -102,6 +102,11 @@ export interface DebounceBatch {
   readonly combinedContent: string;
   readonly flushedAt: number;
   readonly reason: DebounceFlushReason;
+  /** Image attachments aggregated across every message in the batch.
+   * Each item is base64-encoded; forwarded to pi as vision input via
+   * the `images` parameter on the `prompt` RPC. Empty when no
+   * uploaded images are present. */
+  readonly images: readonly { data: string; mimeType: string }[];
 }
 
 export interface DebounceStats {
@@ -134,6 +139,14 @@ export interface AttachmentDecision {
   readonly category: AttachmentCategory;
   readonly inlineContent?: string;
   readonly filePath?: string;
+  /** For category === "image" with decision === "accepted_inline":
+   * the downloaded bytes, base64-encoded. Used by the dispatcher to
+   * pass actual image content to pi's `prompt` RPC via the `images`
+   * parameter so vision-capable models can see the picture (instead
+   * of just the text placeholder "[image attached: foo.jpg]"). */
+  readonly imageDataBase64?: string;
+  /** MIME type to send alongside imageDataBase64 (e.g. "image/jpeg"). */
+  readonly imageMimeType?: string;
 }
 
 export type ProcessingDecision =
