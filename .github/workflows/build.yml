@@ -33,6 +33,8 @@ jobs:
           cache-dependency-path: packages/platform/native/win-supervisor/go.sum
 
       - name: Install
+        env:
+          prebuild_install_token: ${{ github.token }}
         run: npm ci
 
       # Keep the quality gates in scripts/ci-check.sh order.
