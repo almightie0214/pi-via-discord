@@ -322,10 +322,7 @@ export function createReplyRenderer(opts: CreateReplyRendererOptions): ReplyRend
     if (state.accumulatedUsage !== null) {
       parts.push("");
       parts.push(renderUsageLine(state.accumulatedUsage));
-      if (
-        codexUsageProbe !== undefined &&
-        isCodexProvider(state.accumulatedUsage.provider)
-      ) {
+      if (codexUsageProbe !== undefined && isCodexProvider(state.accumulatedUsage.provider)) {
         const snapshot = codexUsageProbe.getCached();
         if (snapshot !== null) {
           const subLine = renderCodexSubLine(snapshot);
@@ -818,10 +815,7 @@ export function createReplyRenderer(opts: CreateReplyRendererOptions): ReplyRend
       // fall through to `send_final_new`, producing a second bubble
       // next to the orphaned in-progress placeholder. 3 s is enough
       // for healthy Discord latency; longer would block shutdown.
-      if (
-        state.primaryMessageId === null &&
-        state.continuationMessageIds.length === 0
-      ) {
+      if (state.primaryMessageId === null && state.continuationMessageIds.length === 0) {
         await Promise.race([
           state.primaryReady,
           new Promise<void>((resolve) => setTimeout(resolve, 3000)),

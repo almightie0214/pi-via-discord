@@ -1,13 +1,18 @@
+import { existsSync } from "node:fs";
 import type { Config } from "@pi-via-discord/config";
 import { type CommitAuthorBuilder, createCommitAuthorBuilder } from "@pi-via-discord/git";
 import type { BuildEnvOptions, PlatformAdapter } from "@pi-via-discord/platform";
-import { describe, expect, it } from "vitest";
+import { beforeEach, describe, expect, it, vi } from "vitest";
+
+vi.mock("node:fs", () => ({ existsSync: vi.fn() }));
+beforeEach(() => vi.mocked(existsSync).mockReturnValue(false));
 import { CHILD_ENV_BLOCK_PATTERNS, createChildEnvBuilder } from "../../src/job-runtime/index.js";
 
-function fakePlatform(): PlatformAdapter {
-  // Only `buildChildEnv` is exercised; the rest is left unset to fail loudly
+function fakePlatform(id: PlatformAdapter["id"] = "linux"): PlatformAdapter {
+  // Only the platform id and env builder are exercised; the rest fails loudly
   // if the env-builder regresses to depend on a method it shouldn't need.
   return {
+    id,
     buildChildEnv(opts: BuildEnvOptions) {
       return { ...opts.baseEnv, ...opts.inject };
     },
@@ -170,6 +175,24 @@ describe("ChildEnvBuilder — explicit env handling", () => {
     });
     const env2 = builderAllowed.build(buildArgs);
     expect(env2.OPENAI_API_KEY).toBe("sk-x");
+  });
+
+  it.each([true, false])("Windows PATH augmentation when Git is installed: %s", (installed) => {
+    vi.mocked(existsSync).mockImplementation(
+      (candidate) => installed && candidate === "C:\\Program Files\\Git\\bin",
+    );
+    const builder = createChildEnvBuilder({
+      platform: fakePlatform("win32"),
+      config: fakeConfig(),
+      commitAuthor: fakeCommitAuthor(),
+      piChildHome: PI_CHILD_HOME,
+      sourceEnv: { Path: "original-path" },
+    });
+    const env = builder.build(buildArgs);
+    expect(env.Path).toBe(
+      installed ? "C:\\Program Files\\Git\\bin;original-path" : "original-path",
+    );
+    expect(env.PATH).toBeUndefined();
   });
 
   it("preserves PATH and TZ but overrides HOME (DCR-004)", () => {

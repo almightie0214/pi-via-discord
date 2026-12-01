@@ -15,6 +15,7 @@ import {
   createOutboxSender,
   createThreadDispatcher,
 } from "@pi-via-discord/discord";
+import { type Logger, createNoopLogger } from "@pi-via-discord/observability";
 import {
   BaseError,
   INVARIANT_EXIT_CODE,
@@ -73,7 +74,7 @@ async function startCommand(): Promise<number> {
   });
   process.on("unhandledRejection", (reason: unknown) => {
     const msg = reason instanceof Error ? `${reason.name}: ${reason.message}` : String(reason);
-    const stack = reason instanceof Error ? reason.stack ?? "(no stack)" : "(non-error)";
+    const stack = reason instanceof Error ? (reason.stack ?? "(no stack)") : "(non-error)";
     process.stderr.write(`\n[unhandledRejection] ${msg}\n${stack}\n`);
   });
 
@@ -107,7 +108,7 @@ async function startCommand(): Promise<number> {
         : {}),
     // docs/10-discord-spec.md §4.2 — full slash command set.
     slashCommands: SPEC_SLASH_COMMANDS as unknown as Record<string, unknown>[],
-    logger: loggerShim.logger as never,
+    logger: loggerShim.logger,
   });
 
   try {
@@ -287,7 +288,7 @@ async function startCommand(): Promise<number> {
       let body: string;
       if (marker.workspaceId === null) {
         body = "♻️ `/admin self-update` 완료. (이 채널은 워크스페이스가 아니라 pi prewarm 은 생략.)";
-      } else if (prewarmResult !== null && prewarmResult.ok) {
+      } else if (prewarmResult?.ok) {
         body = `♻️ \`/admin self-update\` 완료. pi 다시 떴어 (${elapsedSec}s). 바로 \`/pi …\` 써도 됨.`;
       } else {
         const err = prewarmResult !== null && !prewarmResult.ok ? prewarmResult.error : "unknown";
@@ -536,18 +537,19 @@ function printVersion(): void {
  * lose the early registration / connect lines.
  */
 function createMutableLoggerShim(): {
-  logger: { trace: Function; debug: Function; info: Function; warn: Function; error: Function };
-  setTarget(real: import("@pi-via-discord/observability").Logger): void;
+  logger: Logger;
+  setTarget(real: Logger): void;
 } {
   type Method = "trace" | "debug" | "info" | "warn" | "error";
-  // biome-ignore lint/suspicious/noExplicitAny: pino-shaped log args
-  type Args = readonly any[];
+  type Args = [obj: object | string, msg?: string];
   const buffered: Array<{ method: Method; args: Args }> = [];
-  let target: import("@pi-via-discord/observability").Logger | null = null;
+  let target: Logger | null = null;
   const proxy = (method: Method) => {
     return (...args: Args) => {
       if (target !== null) {
-        (target[method] as (...a: Args) => void)(...args);
+        const [obj, msg] = args;
+        if (typeof obj === "string") target[method](obj);
+        else target[method](obj, msg);
         return;
       }
       buffered.push({ method, args });
@@ -555,8 +557,7 @@ function createMutableLoggerShim(): {
       // before the file logger is available.
       try {
         const head = args[0];
-        const msg =
-          typeof head === "string" ? head : typeof args[1] === "string" ? args[1] : "";
+        const msg = typeof head === "string" ? head : typeof args[1] === "string" ? args[1] : "";
         if (msg !== "") process.stdout.write(`  [discord ${method}] ${msg}\n`);
       } catch {
         /* ignore */
@@ -565,6 +566,7 @@ function createMutableLoggerShim(): {
   };
   return {
     logger: {
+      ...createNoopLogger(),
       trace: proxy("trace"),
       debug: proxy("debug"),
       info: proxy("info"),
@@ -575,7 +577,9 @@ function createMutableLoggerShim(): {
       target = real;
       // Replay any buffered calls into the real logger.
       for (const b of buffered) {
-        (real[b.method] as (...a: Args) => void)(...b.args);
+        const [obj, msg] = b.args;
+        if (typeof obj === "string") real[b.method](obj);
+        else real[b.method](obj, msg);
       }
       buffered.length = 0;
     },

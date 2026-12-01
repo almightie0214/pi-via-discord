@@ -1,11 +1,6 @@
 // docs/03-pairing-spec.md §2.
 
-export type PairingMode =
-  | "unpaired"
-  | "config"
-  | "dm_code"
-  | "auto_first_guild"
-  | "cli_set";
+export type PairingMode = "unpaired" | "config" | "dm_code" | "auto_first_guild" | "cli_set";
 
 export type PairingSetMode = Exclude<PairingMode, "unpaired">;
 
@@ -37,9 +32,7 @@ export type ClaimFailReason =
   | "guild_not_allowed"
   | "dm_only";
 
-export type ClaimResult =
-  | { ok: true; ownerId: string }
-  | { ok: false; reason: ClaimFailReason };
+export type ClaimResult = { ok: true; ownerId: string } | { ok: false; reason: ClaimFailReason };
 
 export interface AuthorizationResult {
   authorized: boolean;

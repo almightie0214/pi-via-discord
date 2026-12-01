@@ -1,8 +1,5 @@
 import { describe, expect, it } from "vitest";
-import {
-  computeActionFingerprint,
-  normalizeArgsForFingerprint,
-} from "../../src/approval/index.js";
+import { computeActionFingerprint, normalizeArgsForFingerprint } from "../../src/approval/index.js";
 
 describe("normalizeArgsForFingerprint", () => {
   it("sorts object keys", () => {
@@ -26,9 +23,7 @@ describe("normalizeArgsForFingerprint", () => {
 
   it("treats undefined and null identically", () => {
     expect(normalizeArgsForFingerprint({ x: null })).toEqual({ x: null });
-    expect(
-      normalizeArgsForFingerprint({ x: undefined as unknown as null }),
-    ).toEqual({ x: null });
+    expect(normalizeArgsForFingerprint({ x: undefined as unknown as null })).toEqual({ x: null });
   });
 });
 

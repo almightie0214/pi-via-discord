@@ -277,9 +277,7 @@ export function createDiscordClient(opts: DiscordClientOptions): DiscordClientWr
     get applicationId(): string | null {
       return client.application?.id ?? opts.applicationId;
     },
-    async registerSlashCommandsIfChanged(
-      runOpts?: { guildIds?: readonly string[] },
-    ): Promise<{
+    async registerSlashCommandsIfChanged(runOpts?: { guildIds?: readonly string[] }): Promise<{
       registered: boolean;
       changed: boolean;
       commandCount: number;
@@ -319,7 +317,10 @@ export function createDiscordClient(opts: DiscordClientOptions): DiscordClientWr
           for (const gId of guildIds) {
             // biome-ignore lint/suspicious/noExplicitAny: discord.js generic surface
             await (client.application.commands as any).set(definitions, gId);
-            logger.info({ guildId: gId, count: definitions.length }, "registered slash commands for guild");
+            logger.info(
+              { guildId: gId, count: definitions.length },
+              "registered slash commands for guild",
+            );
           }
         } else {
           // Global registration: slow propagation (up to 1 hour client-
@@ -479,9 +480,7 @@ function isSendableChannel(channel: unknown): channel is SendableChannelLike {
  * spread the result conditionally so we never send `components: []`.
  * Discord limits a row to 5 buttons; we hard-clamp and log if more arrive.
  */
-function buildComponents(
-  buttons: readonly OutboxButton[] | undefined,
-): unknown[] | undefined {
+function buildComponents(buttons: readonly OutboxButton[] | undefined): unknown[] | undefined {
   if (buttons === undefined || buttons.length === 0) return undefined;
   const clamped = buttons.slice(0, 5);
   const row = new ActionRowBuilder<ButtonBuilder>();

@@ -269,10 +269,7 @@ export function createRiskClassifier(opts: CreateRiskClassifierOptions): RiskCla
       // The operator opts into a memory tool by `pi install`-ing it; per-
       // call approval inside that opt-in zone is needless friction.
       let risk: RiskClass = actionRiskMap[action] ?? "medium";
-      if (
-        risk === "medium" &&
-        (action.startsWith("read.") || action.startsWith("memory."))
-      ) {
+      if (risk === "medium" && (action.startsWith("read.") || action.startsWith("memory."))) {
         risk = "low";
       }
       let reason = `direct action: ${action}`;

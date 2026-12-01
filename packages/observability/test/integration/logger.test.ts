@@ -5,6 +5,8 @@ import { setTimeout as sleep } from "node:timers/promises";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import { createRootLogger } from "../../src/index.js";
 
+const token = ["MTQ1NjI3NTU0OTcwNDgwMTkx", "GxJ4xL", "fakefakefakefakefakefakefake_X"].join(".");
+
 describe("createRootLogger — JSONL output", () => {
   let dir: string;
   let filePath: string;
@@ -98,7 +100,6 @@ describe("createRootLogger — secret redaction (acceptance)", () => {
 
   it("strips Discord bot token via stream redactor before file write", async () => {
     const logger = createRootLogger({ filePath, level: "info" });
-    const token = ["MTQ1NjI3NTU0OTcwNDgwMTkx", "GxJ4xL", "fakefakefakefakefakefakefake_X"].join(".");
     logger.info(`leaked: ${token}`);
     await logger.flush();
     await sleep(80);

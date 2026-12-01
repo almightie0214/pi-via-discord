@@ -114,7 +114,7 @@ export function createChildEnvBuilder(opts: CreateChildEnvBuilderOptions): Child
       //   "bash unavailable"). We probe the common install locations
       //   and prepend them so pi-via-discord works regardless of which
       //   terminal the operator used.
-      if (process.platform === "win32") {
+      if (opts.platform.id === "win32") {
         const candidatePaths: readonly string[] = [
           "C:\\Program Files\\Git\\bin",
           "C:\\Program Files\\Git\\usr\\bin",
@@ -123,7 +123,7 @@ export function createChildEnvBuilder(opts: CreateChildEnvBuilderOptions): Child
         const found = candidatePaths.filter((p) => fs.existsSync(p));
         if (found.length > 0) {
           const pathKey = Object.keys(baseEnv).find((k) => k.toUpperCase() === "PATH");
-          const existing = pathKey !== undefined ? baseEnv[pathKey] ?? "" : "";
+          const existing = pathKey !== undefined ? (baseEnv[pathKey] ?? "") : "";
           const merged = [...found, existing].filter((s) => s.length > 0).join(";");
           baseEnv[pathKey ?? "PATH"] = merged;
         }
@@ -182,7 +182,7 @@ export function createChildEnvBuilder(opts: CreateChildEnvBuilderOptions): Child
       // DCR-004: HOME override — final layer protecting against pi's
       // ~/.pi/agent/extensions/ auto-discovery even if --no-extensions is bypassed.
       inject.HOME = opts.piChildHome;
-      if (process.platform === "win32") {
+      if (opts.platform.id === "win32") {
         inject.USERPROFILE = opts.piChildHome;
         const m = /^([A-Za-z]:)(.*)$/.exec(opts.piChildHome);
         if (m !== null && m[1] !== undefined && m[2] !== undefined) {

@@ -2,7 +2,12 @@ import { mkdtemp, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import path from "node:path";
 import { setTimeout as sleep } from "node:timers/promises";
-import { type Database, MIGRATIONS_DIR, openDatabase, runMigrations } from "@pi-via-discord/storage";
+import {
+  type Database,
+  MIGRATIONS_DIR,
+  openDatabase,
+  runMigrations,
+} from "@pi-via-discord/storage";
 
 export interface TestDb {
   db: Database;

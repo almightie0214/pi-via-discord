@@ -33,12 +33,7 @@
 import type { Logger } from "@pi-via-discord/observability";
 import type { PlatformAdapter } from "@pi-via-discord/platform";
 import { type PiRpcClient, createPiRpcClient } from "./rpc-client.js";
-import type {
-  ChildExitInfo,
-  PiSpawnOptions,
-  RpcEvent,
-  RpcExtensionUiRequest,
-} from "./types.js";
+import type { ChildExitInfo, PiSpawnOptions, RpcEvent, RpcExtensionUiRequest } from "./types.js";
 
 const DEFAULT_IDLE_KILL_MS = 4 * 60 * 60 * 1000; // 4 hours
 const EVICT_GRACE_MS = 5_000;

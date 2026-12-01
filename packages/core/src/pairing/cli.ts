@@ -73,14 +73,11 @@ function formatStatus(s: PairingState): string {
  * parent (single-writer-lock prevents simultaneous use).
  * docs/03-pairing-spec.md §4.6.
  */
-export async function runOwnerCli(
-  opts: RunOwnerCliOptions,
-): Promise<OwnerCliResult> {
+export async function runOwnerCli(opts: RunOwnerCliOptions): Promise<OwnerCliResult> {
   const dbPath =
-    opts.config.storage.dbPath ??
-    path.join(opts.config.paths.home, "pi-via-discord.sqlite");
+    opts.config.storage.dbPath ?? path.join(opts.config.paths.home, "pi-via-discord.sqlite");
 
-  let db;
+  let db: Awaited<ReturnType<typeof openDatabase>>;
   try {
     db = await openDatabase({ path: dbPath, busyTimeoutMs: 2000 });
   } catch (e) {
@@ -121,9 +118,7 @@ export async function runOwnerCli(
       case "reset-pair":
         if (!opts.cmd.confirm) return err("specify --confirm to reset pairing");
         pairing.resetPairing(ctx);
-        return ok(
-          "pairing reset. owner_id cleared. allowed guilds and collaborators preserved.",
-        );
+        return ok("pairing reset. owner_id cleared. allowed guilds and collaborators preserved.");
       case "hard-reset":
         if (!opts.cmd.confirm) return err("specify --confirm to hard-reset");
         pairing.hardReset(ctx);
@@ -141,12 +136,7 @@ export async function runOwnerCli(
         return ok(list.length > 0 ? list.join("\n") : "(no guilds allowed)");
       }
       case "add-collaborator":
-        pairing.addCollaborator(
-          opts.cmd.userId,
-          opts.cmd.role,
-          opts.cmd.note ?? null,
-          ctx,
-        );
+        pairing.addCollaborator(opts.cmd.userId, opts.cmd.role, opts.cmd.note ?? null, ctx);
         return ok(`collaborator ${opts.cmd.userId} (${opts.cmd.role}) added`);
       case "remove-collaborator":
         pairing.removeCollaborator(opts.cmd.userId, ctx);
@@ -154,9 +144,7 @@ export async function runOwnerCli(
       case "list-collaborators": {
         const list = pairing.listCollaborators();
         if (list.length === 0) return ok("(no collaborators)");
-        const lines = list.map(
-          (c) => `${c.userId}\t${c.role}\t${c.addedAt}\t${c.note ?? ""}`,
-        );
+        const lines = list.map((c) => `${c.userId}\t${c.role}\t${c.addedAt}\t${c.note ?? ""}`);
         return ok(lines.join("\n"));
       }
       case "status": {

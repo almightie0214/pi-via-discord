@@ -6,36 +6,57 @@ on:
   pull_request:
     branches: [main]
 
+permissions:
+  contents: read
+
 jobs:
   build:
-    runs-on: ubuntu-latest
-    timeout-minutes: 10
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, windows-latest]
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 15
 
     steps:
       - uses: actions/checkout@v4
 
-      # Project engines: Node >=20.18 <25. Use the latest LTS in range.
+      # Node 22 and its bundled npm 10 satisfy both package.json engines.
       - uses: actions/setup-node@v4
         with:
           node-version: "22"
           cache: "npm"
 
+      - uses: actions/setup-go@v5
+        with:
+          go-version-file: packages/platform/native/win-supervisor/go.mod
+          cache-dependency-path: packages/platform/native/win-supervisor/go.sum
+
       - name: Install
         run: npm ci
 
-      # build:supervisor self-skips on non-Windows (it's a Windows-only
-      # Go binary). All other workspaces compile fresh — same chain the
-      # operator runs locally before `/admin self-update`.
+      # Keep the quality gates in scripts/ci-check.sh order.
+      - name: Lint and format check
+        run: npm run check
+
+      - name: Typecheck
+        run: npm run typecheck
+
+      # Includes the native supervisor build on Windows.
       - name: Build
         run: npm run build
 
-      # Soft signals — surface lint + test issues but don't gate the
-      # build green-light on them (project still has churn). Flip these
-      # to required steps when the suite stabilises.
-      - name: Lint (non-blocking)
-        run: npm run lint
-        continue-on-error: true
+      # The artifact assertion also runs on Linux; never rely on an ignored
+      # executable left over from a developer's working tree.
+      - name: Cross-compile Windows supervisor artifact
+        if: runner.os == 'Linux'
+        working-directory: packages/platform/native/win-supervisor
+        env:
+          GOOS: windows
+          GOARCH: amd64
+        run: |
+          mkdir -p ../../bin/win32-x64
+          go build -trimpath -ldflags="-s -w" -o ../../bin/win32-x64/pi-via-discord-win-supervisor.exe ./cmd/pi-via-discord-win-supervisor
 
-      - name: Test (non-blocking)
+      - name: Test
         run: npm test
-        continue-on-error: true

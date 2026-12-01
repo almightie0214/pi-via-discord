@@ -2,21 +2,18 @@ import { mkdtemp, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import path from "node:path";
 import { setTimeout as sleep } from "node:timers/promises";
-import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import type { Config } from "@pi-via-discord/config";
 import type { DetectRepositoryResult, GitService } from "@pi-via-discord/git";
 import { createNoopLogger } from "@pi-via-discord/observability";
-import { type PlatformAdapter, createAdapter } from "@pi-via-discord/platform";
+import { type PlatformAdapter, getPlatformAdapter } from "@pi-via-discord/platform";
 import {
   type Database,
   MIGRATIONS_DIR,
   openDatabase,
   runMigrations,
 } from "@pi-via-discord/storage";
-import {
-  type CreateProjectServiceOptions,
-  createProjectService,
-} from "../../src/index.js";
+import { afterEach, beforeEach, describe, expect, it } from "vitest";
+import { type CreateProjectServiceOptions, createProjectService } from "../../src/index.js";
 
 const TEST_AUDIT = { source: "test", actor: "test:harness" } as const;
 
@@ -87,7 +84,7 @@ async function makeHandle(): Promise<{
   const dbPath = path.join(dir, "test.sqlite");
   const db = await openDatabase({ path: dbPath });
   await runMigrations({ db, migrationsDir: MIGRATIONS_DIR, backupBeforeApply: false });
-  const platform = createAdapter("win32");
+  const platform = getPlatformAdapter();
   return {
     db,
     dir,
@@ -168,10 +165,11 @@ describe("ProjectService — bind", () => {
   });
 
   it("rejects bannedRepoPathPrefixes", async () => {
+    const bannedPath = process.platform === "win32" ? "C:\\Windows\\System32" : "/etc/system";
     const svc = makeService({
       db: handle.db,
       platform: handle.platform,
-      git: makeFakeGit(new Map([["C:\\Windows\\System32", { isRepo: true }]])),
+      git: makeFakeGit(new Map([[bannedPath, { isRepo: true }]])),
     });
     const result = await svc.bind(
       {
@@ -179,7 +177,7 @@ describe("ProjectService — bind", () => {
         channelId: "666666666666666666",
         channelName: "c",
         channelType: "text",
-        repoPath: "C:\\Windows\\System32",
+        repoPath: bannedPath,
       },
       TEST_AUDIT,
     );
@@ -400,11 +398,7 @@ describe("ProjectService — unbind + reactivate + move", () => {
     );
     expect(first.ok).toBe(true);
 
-    const unbound = await svc.unbind(
-      "666666666666666666",
-      "555555555555555555",
-      TEST_AUDIT,
-    );
+    const unbound = await svc.unbind("666666666666666666", "555555555555555555", TEST_AUDIT);
     expect(unbound.ok).toBe(true);
 
     const rebind = await svc.bind(
@@ -427,11 +421,7 @@ describe("ProjectService — unbind + reactivate + move", () => {
       platform: handle.platform,
       git: makeFakeGit(new Map()),
     });
-    const r = await svc.unbind(
-      "666666666666666666",
-      "555555555555555555",
-      TEST_AUDIT,
-    );
+    const r = await svc.unbind("666666666666666666", "555555555555555555", TEST_AUDIT);
     expect(r.ok).toBe(false);
   });
 

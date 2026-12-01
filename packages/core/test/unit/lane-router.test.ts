@@ -2,10 +2,7 @@ import type { Config } from "@pi-via-discord/config";
 import { createNoopLogger } from "@pi-via-discord/observability";
 import type { WorkspaceRow } from "@pi-via-discord/storage";
 import { describe, expect, it } from "vitest";
-import {
-  createLaneRouter,
-  type NLClassification,
-} from "../../src/message-pipeline/index.js";
+import { type NLClassification, createLaneRouter } from "../../src/message-pipeline/index.js";
 
 const stubConfig: Partial<Config> = {};
 const router = createLaneRouter({

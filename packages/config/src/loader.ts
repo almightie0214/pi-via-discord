@@ -61,8 +61,7 @@ export function loadConfigFromEnv(options: LoadOptions = {}): Config {
   const processEnv = options.env ?? process.env;
   // 1) Build the merged env view: process.env wins over .env files.
   const home = processEnv.PI_VIA_DISCORD_HOME ?? defaultHome();
-  const lookup =
-    options.envFiles ?? [join(process.cwd(), ".env"), join(home, ".env")];
+  const lookup = options.envFiles ?? [join(process.cwd(), ".env"), join(home, ".env")];
   const merged: NodeJS.ProcessEnv = {};
   for (const file of lookup) {
     const found = readDotEnvSafe(file);

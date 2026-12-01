@@ -544,8 +544,7 @@ export const SPEC_SLASH_COMMANDS: readonly SlashCommandDefinition[] = [
           {
             name: "from",
             type: OPTION_TYPE.STRING,
-            description:
-              "Parent session id to fork from (default: current). Get ids via /pi tree.",
+            description: "Parent session id to fork from (default: current). Get ids via /pi tree.",
           },
         ],
       },
@@ -611,7 +610,8 @@ export const SPEC_SLASH_COMMANDS: readonly SlashCommandDefinition[] = [
           {
             name: "file",
             type: OPTION_TYPE.BOOLEAN,
-            description: "Send as .txt attachment instead of inline (bypasses Discord 2000-char limit)",
+            description:
+              "Send as .txt attachment instead of inline (bypasses Discord 2000-char limit)",
             required: false,
           },
         ],

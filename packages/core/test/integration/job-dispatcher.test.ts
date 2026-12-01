@@ -1,3 +1,4 @@
+import assert from "node:assert/strict";
 import { EventEmitter } from "node:events";
 import { mkdtemp, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
@@ -5,19 +6,12 @@ import path from "node:path";
 import { setTimeout as sleep } from "node:timers/promises";
 import type { Config } from "@pi-via-discord/config";
 import {
-  createCommitAuthorBuilder,
   type GitService,
   type WorktreeService,
+  createCommitAuthorBuilder,
 } from "@pi-via-discord/git";
-import {
-  createMetricsRegistry,
-  createNoopLogger,
-} from "@pi-via-discord/observability";
-import type {
-  ManagedChild,
-  PlatformAdapter,
-  ProcessHandle,
-} from "@pi-via-discord/platform";
+import { createMetricsRegistry, createNoopLogger } from "@pi-via-discord/observability";
+import type { ManagedChild, PlatformAdapter, ProcessHandle } from "@pi-via-discord/platform";
 import {
   type AuditContext,
   type Database,
@@ -29,14 +23,14 @@ import {
   openDatabase,
   runMigrations,
 } from "@pi-via-discord/storage";
-import { afterEach, beforeEach, describe, expect, it } from "vitest";
+import { afterEach, describe, expect, it } from "vitest";
 import {
-  createJobDispatcher,
   type ChildExitInfo,
   type CreatePiRpcClientOptions,
   type PiRpcClient,
   type RpcEvent,
   type RpcExtensionUiResponse,
+  createJobDispatcher,
 } from "../../src/job-runtime/index.js";
 import type { DebounceBatch } from "../../src/message-pipeline/index.js";
 
@@ -313,9 +307,7 @@ async function setupHarness(): Promise<Harness> {
     origin: "task_start",
     createdBy: OWNER,
   });
-  db.withAuditContext(TEST_AUDIT, () =>
-    workspaces.transitionToActive(WS_ID),
-  );
+  db.withAuditContext(TEST_AUDIT, () => workspaces.transitionToActive(WS_ID));
 
   const config = makeConfig();
   const platform = fakePlatform();
@@ -379,7 +371,8 @@ describe("JobDispatcher — mutate", () => {
     h = await setupHarness();
     const jobs = createJobRepo(h.db);
     const workspaces = createWorkspaceRepo(h.db);
-    const ws = workspaces.getById(WS_ID)!;
+    const ws = workspaces.getById(WS_ID);
+    assert.ok(ws);
     const result = await h.dispatcher.dispatchMutateJob({
       workspace: ws,
       role: "owner",
@@ -390,9 +383,7 @@ describe("JobDispatcher — mutate", () => {
     // Let runJob progress to baseline write.
     await sleep(50);
     const jobRow = jobs.getById(result.jobId);
-    expect(jobRow?.baselineCommit).toBe(
-      "deadbeefcafe1234567890abcdef1234567890ab",
-    );
+    expect(jobRow?.baselineCommit).toBe("deadbeefcafe1234567890abcdef1234567890ab");
     // Drive the job through to completion.
     h.fakeClient.emitExit({
       code: 0,
@@ -410,7 +401,8 @@ describe("JobDispatcher — mutate", () => {
   it("appends queued + rpc_ready + finished job_events", async () => {
     h = await setupHarness();
     const workspaces = createWorkspaceRepo(h.db);
-    const ws = workspaces.getById(WS_ID)!;
+    const ws = workspaces.getById(WS_ID);
+    assert.ok(ws);
     const events = createJobEventRepo(h.db);
     const r = await h.dispatcher.dispatchMutateJob({
       workspace: ws,
@@ -438,7 +430,8 @@ describe("JobDispatcher — mutate", () => {
   it("returns workspace_not_active when workspace is not active", async () => {
     h = await setupHarness();
     const workspaces = createWorkspaceRepo(h.db);
-    const ws = workspaces.getById(WS_ID)!;
+    const ws = workspaces.getById(WS_ID);
+    assert.ok(ws);
     const closedWs = { ...ws, status: "closed" as const };
     const r = await h.dispatcher.dispatchMutateJob({
       workspace: closedWs,
@@ -453,7 +446,8 @@ describe("JobDispatcher — mutate", () => {
   it("dedupes a re-dispatched identical batch", async () => {
     h = await setupHarness();
     const workspaces = createWorkspaceRepo(h.db);
-    const ws = workspaces.getById(WS_ID)!;
+    const ws = workspaces.getById(WS_ID);
+    assert.ok(ws);
     const batch = makeBatch();
     const r1 = await h.dispatcher.dispatchMutateJob({
       workspace: ws,
@@ -483,7 +477,8 @@ describe("JobDispatcher — mutate", () => {
   it("getActiveJob returns the running handle and clears after exit", async () => {
     h = await setupHarness();
     const workspaces = createWorkspaceRepo(h.db);
-    const ws = workspaces.getById(WS_ID)!;
+    const ws = workspaces.getById(WS_ID);
+    assert.ok(ws);
     const r = await h.dispatcher.dispatchMutateJob({
       workspace: ws,
       role: "owner",
@@ -509,7 +504,8 @@ describe("JobDispatcher — mutate", () => {
   it("DCR-002: rpc_error escalates to job=failed + killProcessTree", async () => {
     h = await setupHarness();
     const workspaces = createWorkspaceRepo(h.db);
-    const ws = workspaces.getById(WS_ID)!;
+    const ws = workspaces.getById(WS_ID);
+    assert.ok(ws);
     const jobs = createJobRepo(h.db);
     const events = createJobEventRepo(h.db);
     const r = await h.dispatcher.dispatchMutateJob({
@@ -555,7 +551,8 @@ describe("JobDispatcher — mutate", () => {
   it("cancel finalizes the job as cancelled when child exits in grace period", async () => {
     h = await setupHarness();
     const workspaces = createWorkspaceRepo(h.db);
-    const ws = workspaces.getById(WS_ID)!;
+    const ws = workspaces.getById(WS_ID);
+    assert.ok(ws);
     const jobs = createJobRepo(h.db);
     const r = await h.dispatcher.dispatchMutateJob({
       workspace: ws,

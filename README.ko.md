@@ -1,5 +1,7 @@
 # pi-via-discord
 
+[![CI](https://github.com/almightie0214/pi-via-discord/actions/workflows/build.yml/badge.svg?branch=main&event=push)](https://github.com/almightie0214/pi-via-discord/actions/workflows/build.yml)
+
 *Read this in [English](./README.md).*
 
 각 디스코드 스레드를 **장기간 살아있는 pi 코딩 에이전트 세션**으로 만들어주는

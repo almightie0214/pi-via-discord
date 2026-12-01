@@ -21,9 +21,7 @@ describe("normalizeOriginUrl", () => {
   });
 
   it("lowercases the host of protocol URLs", () => {
-    expect(normalizeOriginUrl("https://GitHub.COM/user/Repo")).toBe(
-      "https://github.com/user/Repo",
-    );
+    expect(normalizeOriginUrl("https://GitHub.COM/user/Repo")).toBe("https://github.com/user/Repo");
   });
 
   it("leaves explicit ssh:// URLs canonicalized", () => {

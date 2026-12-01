@@ -8,7 +8,6 @@ import {
   ApprovalDuplicateNonceError,
   type ApprovalGrantRepo,
   type ApprovalRepo,
-  type ApprovalRow,
   type AuditContext,
   type Database,
   type JobEventRepo,
@@ -17,7 +16,6 @@ import {
   createApprovalGrantRepo,
   createApprovalRepo,
   createJobEventRepo,
-  createJobRepo,
   createOutboxRepo,
   createWorkspaceRepo,
 } from "@pi-via-discord/storage";
@@ -28,7 +26,6 @@ import type { RiskClassifier } from "./risk-classifier.js";
 import type {
   ApprovalDecision,
   ApprovalGrant,
-  ApprovalRecord,
   ButtonInteractionResult,
   GrantScope,
   ParsedCustomId,
@@ -172,10 +169,6 @@ function generateNonce(): string {
   return randomBytes(16).toString("hex");
 }
 
-function rowToRecord(r: ApprovalRow): ApprovalRecord {
-  return r as unknown as ApprovalRecord;
-}
-
 /**
  * M12 P4: extract confirm metadata from an extension_ui_request.
  *
@@ -282,17 +275,10 @@ function deriveActionFromToolName(tool: string, args: unknown): string {
   // require per-action approval since the operator already opted into
   // having these tools by `pi install`-ing them.
   if (tool === "memory") {
-    const sub =
-      typeof argRec.action === "string" ? argRec.action.toLowerCase() : "";
+    const sub = typeof argRec.action === "string" ? argRec.action.toLowerCase() : "";
     // Keep the read/write distinction in the audit action label even
     // though both auto-approve, so logs are scannable.
-    if (
-      sub === "get" ||
-      sub === "list" ||
-      sub === "search" ||
-      sub === "view" ||
-      sub === "read"
-    ) {
+    if (sub === "get" || sub === "list" || sub === "search" || sub === "view" || sub === "read") {
       return "read.memory";
     }
     return "memory.write";
@@ -378,8 +364,7 @@ function matchSafePath(
   safePaths: readonly string[],
 ): string | null {
   const resolveAbs = (p: string): string => {
-    const isAbs =
-      /^[A-Za-z]:[\\/]/.test(p) || p.startsWith("/") || p.startsWith("\\");
+    const isAbs = /^[A-Za-z]:[\\/]/.test(p) || p.startsWith("/") || p.startsWith("\\");
     const abs = isAbs ? p : `${worktreePath.replace(/[\\/]$/, "")}/${p}`;
     return abs.replace(/\\/g, "/").replace(/\/+/g, "/").toLowerCase();
   };
@@ -544,13 +529,14 @@ function summarizeApprovalArgs(action: string, args: Record<string, unknown>): s
   }
   // read-family: file path.
   if (action.startsWith("read.")) {
-    const path = typeof args.file_path === "string"
-      ? args.file_path
-      : typeof args.path === "string"
-        ? args.path
-        : typeof args.pattern === "string"
-          ? args.pattern
-          : "";
+    const path =
+      typeof args.file_path === "string"
+        ? args.file_path
+        : typeof args.path === "string"
+          ? args.path
+          : typeof args.pattern === "string"
+            ? args.pattern
+            : "";
     if (path !== "") return cap(path);
   }
   // write/edit: file_path + small preview if any.
@@ -622,7 +608,6 @@ export function createApprovalService(opts: CreateApprovalServiceOptions): Appro
 
   const approvals: ApprovalRepo = createApprovalRepo(db);
   const grants: ApprovalGrantRepo = createApprovalGrantRepo(db);
-  const jobs = createJobRepo(db);
   const jobEvents: JobEventRepo = createJobEventRepo(db);
   const workspaces: WorkspaceRepo = createWorkspaceRepo(db);
   const outbox: OutboxRepo = createOutboxRepo(db);

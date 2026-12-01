@@ -2,7 +2,7 @@ import * as fsp from "node:fs/promises";
 import { tmpdir } from "node:os";
 import * as path from "node:path";
 import { createNoopLogger } from "@pi-via-discord/observability";
-import { createAdapter } from "@pi-via-discord/platform";
+import { getPlatformAdapter } from "@pi-via-discord/platform";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import {
   type HookManager,
@@ -14,7 +14,7 @@ import {
 import { type TestRepo, makeTestRepo } from "../helpers/repo.js";
 
 describe("HookManager — real git CLI", () => {
-  const platform = createAdapter({});
+  const platform = getPlatformAdapter();
   const git = createGitService({ platform });
   const logger = createNoopLogger();
   let repo: TestRepo;

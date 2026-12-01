@@ -244,8 +244,9 @@ class AdapterImpl implements PlatformAdapter {
     if (typeof p !== "string" || p.length === 0) {
       throw new PathResolutionFailed("empty path");
     }
-    const expanded = p.startsWith("~") ? path.join(os.homedir(), p.slice(1)) : p;
-    return path.resolve(expanded);
+    const paths = this.id === "win32" ? path.win32 : path.posix;
+    const expanded = p.startsWith("~") ? paths.join(os.homedir(), p.slice(1)) : p;
+    return paths.resolve(expanded);
   }
 
   normalizeRepoPath(p: string): string {

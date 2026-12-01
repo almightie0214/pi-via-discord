@@ -2,10 +2,7 @@ import { readFileSync } from "node:fs";
 import path from "node:path";
 import type { Config } from "@pi-via-discord/config";
 import { describe, expect, it } from "vitest";
-import {
-  builtinNLPatterns,
-  createNLClassifier,
-} from "../../src/message-pipeline/index.js";
+import { builtinNLPatterns, createNLClassifier } from "../../src/message-pipeline/index.js";
 
 interface NLIntentFixture {
   readonly id: string;
@@ -28,10 +25,7 @@ interface NLIntentFixture {
 }
 
 function loadFixtures(): NLIntentFixture[] {
-  const fixturePath = path.resolve(
-    process.cwd(),
-    "test/fixtures/spec-owned/nl-intent.jsonl",
-  );
+  const fixturePath = path.resolve(process.cwd(), "test/fixtures/spec-owned/nl-intent.jsonl");
   const raw = readFileSync(fixturePath, "utf8");
   return raw
     .split("\n")
@@ -123,18 +117,13 @@ describe("NLClassifier — spec-owned fixtures", () => {
     it(`${fix.id}: ${fix.text}`, () => {
       const out = classifier.classify(fix.text);
       expect(out.lane, `lane for ${fix.id}`).toBe(fix.expected.lane);
-      expect(out.affirmative, `affirmative for ${fix.id}`).toBe(
-        fix.expected.affirmative,
-      );
+      expect(out.affirmative, `affirmative for ${fix.id}`).toBe(fix.expected.affirmative);
       expect(out.containsDestructiveVerb, `destructive for ${fix.id}`).toBe(
         fix.expected.destructive,
       );
       expect(out.reason, `reason for ${fix.id}`).toBe(fix.expected.reason);
       if (fix.expected.command !== undefined) {
-        expect(
-          out.commandAlias?.command,
-          `commandAlias for ${fix.id}`,
-        ).toBe(fix.expected.command);
+        expect(out.commandAlias?.command, `commandAlias for ${fix.id}`).toBe(fix.expected.command);
       }
     });
   }

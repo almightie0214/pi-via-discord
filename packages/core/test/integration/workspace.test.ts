@@ -4,15 +4,15 @@ import path from "node:path";
 import { setTimeout as sleep } from "node:timers/promises";
 import type { Config } from "@pi-via-discord/config";
 import {
-  createGitService,
-  createHookManager,
-  createWorktreeService,
   type GitService,
   type HookManager,
   type WorktreeService,
+  createGitService,
+  createHookManager,
+  createWorktreeService,
 } from "@pi-via-discord/git";
 import { createNoopLogger } from "@pi-via-discord/observability";
-import { createAdapter, type PlatformAdapter } from "@pi-via-discord/platform";
+import { type PlatformAdapter, getPlatformAdapter } from "@pi-via-discord/platform";
 import {
   type AuditContext,
   type Database,
@@ -22,8 +22,8 @@ import {
   runMigrations,
 } from "@pi-via-discord/storage";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
+import { type TestRepo, makeTestRepo } from "../../../git/test/helpers/repo.js";
 import { createWorkspaceService } from "../../src/workspace/index.js";
-import { makeTestRepo, type TestRepo } from "../../../git/test/helpers/repo.js";
 
 const TEST_AUDIT: AuditContext = {
   source: "test",
@@ -95,7 +95,7 @@ async function setupHarness(): Promise<Harness> {
     migrationsDir: MIGRATIONS_DIR,
     backupBeforeApply: false,
   });
-  const platform = createAdapter({});
+  const platform = getPlatformAdapter();
   const config = makeConfig(homeDir);
   const git = createGitService({ platform });
   const logger = createNoopLogger();
@@ -361,10 +361,7 @@ describe("WorkspaceService — closeTask", () => {
       TEST_AUDIT,
     );
     if (!start.ok) throw new Error(`start failed: ${start.reason}`);
-    await svc.closeTask(
-      { workspaceId: start.workspace.id, requestedBy: "u-1" },
-      TEST_AUDIT,
-    );
+    await svc.closeTask({ workspaceId: start.workspace.id, requestedBy: "u-1" }, TEST_AUDIT);
     const r = await svc.closeTask(
       { workspaceId: start.workspace.id, requestedBy: "u-1" },
       TEST_AUDIT,
@@ -420,13 +417,15 @@ describe("WorkspaceService — cleanupCreatingFromRecovery", () => {
 
   it("transitions stale creating rows to failed_create", async () => {
     const svc = makeService(h);
-    h.db.prepare(
-      `INSERT INTO workspaces (id, project_id, thread_id, thread_name, branch_name,
+    h.db
+      .prepare(
+        `INSERT INTO workspaces (id, project_id, thread_id, thread_name, branch_name,
         worktree_path, base_branch, status, origin, created_by, created_at, updated_at)
        VALUES ('01HCREATING1', '01HPROJECTAAAAAAAAAAAAAAAA', '700', 'stale',
          'discord/700-x', '', 'main', 'creating', 'task_start', 'u-x',
          '2026-01-01T00:00:00.000Z', '2026-01-01T00:00:00.000Z')`,
-    ).run();
+      )
+      .run();
     const r = await svc.cleanupCreatingFromRecovery();
     expect(r.cleanedUp).toBe(1);
     const row = svc.getById("01HCREATING1");

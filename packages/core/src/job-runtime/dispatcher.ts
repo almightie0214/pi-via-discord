@@ -830,10 +830,24 @@ export function createJobDispatcher(opts: CreateJobDispatcherOptions): JobDispat
       );
       handleChildExit(job, outcome.info);
     } else {
-      // rpc_error — fatal stream-level protocol issue. Pool will see exit
-      // shortly after; either way we mark the job failed now.
+      // A broken RPC stream cannot be reused. Stop the process tree before
+      // releasing this workspace's job slot.
       logger.error({ jobId: job.jobId, err: outcome.err.message }, "pi rpc_error mid-prompt");
       job.terminationIntent = "protocol_error";
+      appendEvent(job.jobId, "cancel_requested", {
+        requestedBy: "system",
+        reason: "rpc_protocol_error",
+      });
+      if (job.rpcClient !== null) {
+        await platform.killProcessTree(job.rpcClient.processHandle, "force");
+        job.rpcClient.forceSyntheticExit({
+          code: -1,
+          signal: null,
+          durationMs: Date.now() - job.startedAt,
+          killedByUs: true,
+          reason: "rpc_error",
+        });
+      }
       handleChildExit(job, {
         code: -1,
         signal: null,
@@ -979,11 +993,7 @@ export function createJobDispatcher(opts: CreateJobDispatcherOptions): JobDispat
             // object on every assistant message_end; we fold it into
             // the job's running totals and the reply renderer prints
             // one summary line at finalize time.
-            if (
-              msg !== undefined &&
-              typeof msg.role === "string" &&
-              msg.role === "assistant"
-            ) {
+            if (msg !== undefined && typeof msg.role === "string" && msg.role === "assistant") {
               const provider = typeof msg.provider === "string" ? msg.provider : "?";
               const model = typeof msg.model === "string" ? msg.model : "?";
               reply.noteUsage?.(job.jobId, { provider, model, usage: msg.usage });
@@ -1194,10 +1204,7 @@ export function createJobDispatcher(opts: CreateJobDispatcherOptions): JobDispat
         name: nodePath.basename(savedPath),
         path: savedPath,
       });
-      logger.info(
-        { jobId: job.jobId, savedPath },
-        "tool_result: auto-attached image to reply",
-      );
+      logger.info({ jobId: job.jobId, savedPath }, "tool_result: auto-attached image to reply");
     } catch (err) {
       logger.warn(
         {

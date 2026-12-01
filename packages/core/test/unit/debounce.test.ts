@@ -1,10 +1,7 @@
 import type { Config } from "@pi-via-discord/config";
 import { createNoopLogger } from "@pi-via-discord/observability";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import {
-  createDebounceWindow,
-  type DebounceBatch,
-} from "../../src/message-pipeline/index.js";
+import { type DebounceBatch, createDebounceWindow } from "../../src/message-pipeline/index.js";
 
 function configWith(opts: {
   debounceMs?: number;

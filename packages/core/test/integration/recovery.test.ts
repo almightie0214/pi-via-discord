@@ -4,7 +4,7 @@ import path from "node:path";
 import { setTimeout as sleep } from "node:timers/promises";
 import type { Config } from "@pi-via-discord/config";
 import { createMetricsRegistry, createNoopLogger } from "@pi-via-discord/observability";
-import { type PlatformAdapter, createAdapter } from "@pi-via-discord/platform";
+import { type PlatformAdapter, getPlatformAdapter } from "@pi-via-discord/platform";
 import {
   type AuditContext,
   type Database,
@@ -183,7 +183,7 @@ interface Harness {
 async function setupHarness(): Promise<Harness> {
   const dir = await mkdtemp(path.join(tmpdir(), "pi-via-discord-recv-"));
   const config = makeConfig(dir);
-  const platform = createAdapter({});
+  const platform = getPlatformAdapter();
   return {
     dir,
     config,

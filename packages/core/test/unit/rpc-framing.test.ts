@@ -2,10 +2,7 @@ import { readFileSync } from "node:fs";
 import path from "node:path";
 import { createNoopLogger } from "@pi-via-discord/observability";
 import { describe, expect, it } from "vitest";
-import {
-  PiRpcProtocolError,
-  RpcReader,
-} from "../../src/job-runtime/index.js";
+import { PiRpcProtocolError, RpcReader } from "../../src/job-runtime/index.js";
 
 interface FrameFixture {
   readonly id: string;
@@ -23,10 +20,7 @@ interface FrameFixture {
 }
 
 function loadFixtures(): FrameFixture[] {
-  const p = path.resolve(
-    process.cwd(),
-    "test/fixtures/spec-owned/pi-runtime-frames.jsonl",
-  );
+  const p = path.resolve(process.cwd(), "test/fixtures/spec-owned/pi-runtime-frames.jsonl");
   return readFileSync(p, "utf8")
     .split("\n")
     .map((l) => l.trim())
@@ -71,11 +65,7 @@ describe("RpcReader — spec-owned pi-runtime-frames fixtures (DCR-002)", () => 
       }
 
       const pieces: string[] =
-        fix.chunks !== undefined
-          ? [...fix.chunks]
-          : fix.input !== undefined
-            ? [fix.input]
-            : [];
+        fix.chunks !== undefined ? [...fix.chunks] : fix.input !== undefined ? [fix.input] : [];
       for (const piece of pieces) {
         reader.feed(Buffer.from(piece, "utf8"));
       }
@@ -170,9 +160,7 @@ describe("RpcReader — chunk boundary and U+2028 safety", () => {
     reader.on("frame", (f: Record<string, unknown>) => frames.push(f));
     reader.on("error", (e: Error) => errors.push(e));
     // After the bad line the reader must NOT emit any subsequent frame.
-    reader.feed(
-      Buffer.from(`bad-json\n{"type":"ok","seq":1}\n`, "utf8"),
-    );
+    reader.feed(Buffer.from(`bad-json\n{"type":"ok","seq":1}\n`, "utf8"));
     expect(errors).toHaveLength(1);
     expect(errors[0]).toBeInstanceOf(PiRpcProtocolError);
     expect(frames).toHaveLength(0);

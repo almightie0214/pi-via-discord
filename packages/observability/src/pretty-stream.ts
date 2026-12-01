@@ -66,8 +66,7 @@ export interface CreatePrettyStreamOptions {
 }
 
 export function createPrettyStdoutStream(opts: CreatePrettyStreamOptions = {}): Writable {
-  const useColor =
-    opts.color ?? (typeof process !== "undefined" && Boolean(process.stdout.isTTY));
+  const useColor = opts.color ?? (typeof process !== "undefined" && Boolean(process.stdout.isTTY));
 
   function paint(code: string, s: string): string {
     return useColor ? `${code}${s}${RESET}` : s;
@@ -129,9 +128,7 @@ export function createPrettyStdoutStream(opts: CreatePrettyStreamOptions = {}): 
       fields.push([key, obj[key]]);
     }
 
-    const fieldStr = fields
-      .map(([k, v]) => `${paint(DIM, `${k}=`)}${formatValue(v)}`)
-      .join(" ");
+    const fieldStr = fields.map(([k, v]) => `${paint(DIM, `${k}=`)}${formatValue(v)}`).join(" ");
 
     const head = `${paint(DIM, `[${formatTime(time)}]`)} ${formatLevel(level)}  ${msg}`;
     return fieldStr.length > 0 ? `${head}  ${fieldStr}\n` : `${head}\n`;

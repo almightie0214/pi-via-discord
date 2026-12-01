@@ -47,9 +47,10 @@ function splitToChunks(text: string, size: number): Buffer[] {
   return out;
 }
 
+const token = ["MTQ1NjI3NTU0OTcwNDgwMTkx", "GxJ4xL", "fakefakefakefakefakefakefake_X"].join(".");
+
 describe("createStreamRedactor — chunk boundary safety", () => {
   it("produces identical output regardless of chunk size (Discord token)", async () => {
-    const token = ["MTQ1NjI3NTU0OTcwNDgwMTkx", "GxJ4xL", "fakefakefakefakefakefakefake_X"].join(".");
     const input = `Some line one\ntoken=${token}\nlast line\n`;
 
     const r1 = createStreamRedactor({ patterns, onCritical: "redact" });
@@ -97,7 +98,6 @@ describe("createStreamRedactor — chunk boundary safety", () => {
 
 describe("createStreamRedactor — onCritical: 'block'", () => {
   it("emits an error and stops on critical pattern", async () => {
-    const token = ["MTQ1NjI3NTU0OTcwNDgwMTkx", "GxJ4xL", "fakefakefakefakefakefakefake_X"].join(".");
     const r = createStreamRedactor({ patterns, onCritical: "block" });
     const { error } = await feedAndCollect(r, [`leak: ${token}\n`]);
     expect(error).toBeInstanceOf(CriticalRedactionBlocked);

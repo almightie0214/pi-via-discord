@@ -1,9 +1,6 @@
 import { createNoopLogger } from "@pi-via-discord/observability";
 import { describe, expect, it } from "vitest";
-import {
-  builtinRiskRules,
-  createRiskClassifier,
-} from "../../src/approval/index.js";
+import { builtinRiskRules, createRiskClassifier } from "../../src/approval/index.js";
 
 const classifier = createRiskClassifier({
   rules: builtinRiskRules,
@@ -130,16 +127,13 @@ describe("RiskClassifier — direct action mapping", () => {
     ["git.commit", false, "low"],
     ["task.close", false, "low"],
     ["task.reset", false, "high"],
-  ])(
-    "%s isProtected=%s → %s",
-    (action, isProtectedTarget, expectedRisk) => {
-      const r = classifier.classifyDirectAction({
-        action,
-        args: {},
-        targetRef: isProtectedTarget ? "main" : "feature/x",
-        isProtectedTarget,
-      });
-      expect(r.risk).toBe(expectedRisk);
-    },
-  );
+  ])("%s isProtected=%s → %s", (action, isProtectedTarget, expectedRisk) => {
+    const r = classifier.classifyDirectAction({
+      action,
+      args: {},
+      targetRef: isProtectedTarget ? "main" : "feature/x",
+      isProtectedTarget,
+    });
+    expect(r.risk).toBe(expectedRisk);
+  });
 });

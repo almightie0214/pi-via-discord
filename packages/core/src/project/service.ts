@@ -8,13 +8,13 @@ import {
   type AuditContext,
   type Database,
   type JobRepo,
+  type ProjectRepo,
   type ProjectRow,
   type WorkspaceRepo,
   createJobRepo,
   createProjectRepo,
   createWorkspaceRepo,
   isSnowflake,
-  type ProjectRepo,
 } from "@pi-via-discord/storage";
 import { normalizeOriginUrl } from "./normalize.js";
 import type {
@@ -31,20 +31,13 @@ import type {
 
 export interface ProjectService {
   bind(req: BindRequest, context: AuditContext): Promise<BindResult>;
-  unbind(
-    channelId: string,
-    guildId: string,
-    context: AuditContext,
-  ): Promise<UnbindResult>;
+  unbind(channelId: string, guildId: string, context: AuditContext): Promise<UnbindResult>;
   move(opts: MoveRequest, context: AuditContext): Promise<MoveResult>;
 
   list(opts?: { guildId?: string; includeUnbound?: boolean }): ProjectRow[];
   getByChannel(guildId: string, channelId: string): ProjectRow | null;
   getById(id: string): ProjectRow | null;
-  status(
-    channelId: string,
-    guildId: string,
-  ): Promise<ProjectStatusReport | null>;
+  status(channelId: string, guildId: string): Promise<ProjectStatusReport | null>;
 
   matchCwd(cwdAbs: string): Promise<CwdMatchResult>;
   applyMatch(match: CwdMatchResult, context: AuditContext): void;
@@ -70,9 +63,7 @@ const EMPTY_DETECTION: RepoDetectionResult = {
   isBareRepo: false,
 };
 
-export function createProjectService(
-  opts: CreateProjectServiceOptions,
-): ProjectService {
+export function createProjectService(opts: CreateProjectServiceOptions): ProjectService {
   const { db, config, platform, git, logger } = opts;
   const projects: ProjectRepo = createProjectRepo(db);
   const workspaces: WorkspaceRepo = createWorkspaceRepo(db);
@@ -92,10 +83,7 @@ export function createProjectService(
     const normalized = platform.normalizeRepoPath(normalizedPath);
     for (const rawBanned of config.security.bannedRepoPathPrefixes) {
       const banned = platform.normalizeRepoPath(rawBanned);
-      if (
-        normalized === banned ||
-        normalized.startsWith(`${banned}${path.sep}`)
-      ) {
+      if (normalized === banned || normalized.startsWith(`${banned}${path.sep}`)) {
         return true;
       }
     }
@@ -107,7 +95,7 @@ export function createProjectService(
     const normalized = platform.normalizeRepoPath(inputPath);
     if (detectUnsafeNormalizedPath(normalized)) return EMPTY_DETECTION;
 
-    let detected;
+    let detected: Awaited<ReturnType<GitService["detectRepository"]>>;
     try {
       detected = await git.detectRepository({ cwd: normalized });
     } catch (err) {
@@ -175,9 +163,16 @@ export function createProjectService(
       };
     }
 
-    let detected = req.skipRepoValidation === true
-      ? { ...EMPTY_DETECTION, isRepo: true, repoRoot: repoPath, mainBranchCandidate: "main", remotes: [{ name: "origin", url: "", fetchUrl: "", pushUrl: "" }] }
-      : await detectRepo(repoPath);
+    let detected =
+      req.skipRepoValidation === true
+        ? {
+            ...EMPTY_DETECTION,
+            isRepo: true,
+            repoRoot: repoPath,
+            mainBranchCandidate: "main",
+            remotes: [{ name: "origin", url: "", fetchUrl: "", pushUrl: "" }],
+          }
+        : await detectRepo(repoPath);
     if (!detected.isRepo) {
       // Path exists as a real directory but isn't a git repo yet — auto
       // `git init` so the operator doesn't have to leave Discord, cd in,
@@ -198,12 +193,19 @@ export function createProjectService(
           return {
             ok: false,
             reason: "not_a_git_repo",
-            details: { path: repoPath, reason: "path_not_found", hint: "pass `create: true` to mkdir" },
+            details: {
+              path: repoPath,
+              reason: "path_not_found",
+              hint: "pass `create: true` to mkdir",
+            },
           };
         }
         try {
           await fs.promises.mkdir(repoPath, { recursive: true });
-          logger.info({ path: repoPath, by: context.actor }, "created repo directory on bind (create:true)");
+          logger.info(
+            { path: repoPath, by: context.actor },
+            "created repo directory on bind (create:true)",
+          );
         } catch (err) {
           return {
             ok: false,
@@ -253,19 +255,13 @@ export function createProjectService(
     }
 
     const canonicalRemoteName = req.canonicalRemote ?? "origin";
-    let remote = detected.remotes.find((r) => r.name === canonicalRemoteName);
+    const remote = detected.remotes.find((r) => r.name === canonicalRemoteName);
     if (remote === undefined) {
-      // Local-only repo path — common right after `git init` or for
-      // private scratch projects. We bind anyway with a synthetic empty
-      // remote entry; the worktree service already skips fetch when no
-      // canonical remote is present (see worktree.ts hasCanonicalRemote
-      // probe). If the operator later runs `git remote add origin <url>`
-      // and re-binds, the URL gets recorded.
-      logger.info(
-        { path: repoPath, canonicalRemote: canonicalRemoteName },
-        "bind: no canonical remote — proceeding as local-only repo",
-      );
-      remote = { name: canonicalRemoteName, url: "", fetchUrl: "", pushUrl: "" };
+      return {
+        ok: false,
+        reason: "remote_not_found",
+        details: { tried: canonicalRemoteName, available: detected.remotes.map((r) => r.name) },
+      };
     }
 
     const normOrigin = remote.url !== "" ? normalizeOriginUrl(remote.url) : null;
@@ -300,10 +296,7 @@ export function createProjectService(
               type: req.channelType,
               name: req.name ?? requestedMove.name,
             });
-            projects.updateRepoPath(
-              requestedMove.id,
-              detected.repoRoot ?? repoPath,
-            );
+            projects.updateRepoPath(requestedMove.id, detected.repoRoot ?? repoPath);
           });
         })();
         const moved = projects.getById(requestedMove.id);
@@ -381,8 +374,7 @@ export function createProjectService(
     if (normOrigin === null) {
       warnings.push({
         code: "no_origin",
-        message:
-          "Repository has no canonical remote URL. Auto-matching by repo_path only.",
+        message: "Repository has no canonical remote URL. Auto-matching by repo_path only.",
       });
     }
     if (req.mainBranch === undefined) {
@@ -394,8 +386,7 @@ export function createProjectService(
     if (detected.isSubmodule) {
       warnings.push({
         code: "submodule_used",
-        message:
-          "Path appears to be inside a submodule. Using submodule root.",
+        message: "Path appears to be inside a submodule. Using submodule root.",
       });
     }
     if (canonicalRemoteName !== "origin") {
@@ -405,10 +396,7 @@ export function createProjectService(
       });
     }
 
-    logger.info(
-      { projectId: proj.id, channelId: req.channelId },
-      "project bound",
-    );
+    logger.info({ projectId: proj.id, channelId: req.channelId }, "project bound");
     return { ok: true, project: proj, warnings };
   }
 
@@ -427,10 +415,7 @@ export function createProjectService(
         projects.markUnbound(existing.id);
       });
     })();
-    logger.info(
-      { projectId: existing.id, preservedWorkspaces: wsCount },
-      "project unbound",
-    );
+    logger.info({ projectId: existing.id, preservedWorkspaces: wsCount }, "project unbound");
     return {
       ok: true,
       removedProject: { ...existing, status: "unbound" },
@@ -438,10 +423,7 @@ export function createProjectService(
     };
   }
 
-  async function move(
-    opts: MoveRequest,
-    context: AuditContext,
-  ): Promise<MoveResult> {
+  async function move(opts: MoveRequest, context: AuditContext): Promise<MoveResult> {
     const src = projects.getByChannel(opts.guildId, opts.fromChannelId);
     if (src === null || src.status !== "active") {
       return { ok: false, reason: "source_not_bound" };
@@ -486,10 +468,7 @@ export function createProjectService(
     return projects.list({ statuses });
   }
 
-  async function status(
-    channelId: string,
-    guildId: string,
-  ): Promise<ProjectStatusReport | null> {
+  async function status(channelId: string, guildId: string): Promise<ProjectStatusReport | null> {
     const proj = projects.getByChannel(guildId, channelId);
     if (proj === null) return null;
 
@@ -512,9 +491,7 @@ export function createProjectService(
     };
   }
 
-  async function checkRepoStatus(
-    proj: ProjectRow,
-  ): Promise<ProjectStatusReport["repoStatus"]> {
+  async function checkRepoStatus(proj: ProjectRow): Promise<ProjectStatusReport["repoStatus"]> {
     try {
       await access(proj.repoPath);
     } catch {
@@ -564,9 +541,7 @@ export function createProjectService(
     }
   }
 
-  async function checkRemote(
-    proj: ProjectRow,
-  ): Promise<ProjectStatusReport["remote"]> {
+  async function checkRemote(proj: ProjectRow): Promise<ProjectStatusReport["remote"]> {
     const detected = await detectRepo(proj.repoPath);
     const remote = detected.remotes.find((r) => r.name === proj.canonicalRemote);
     return {
@@ -591,9 +566,7 @@ export function createProjectService(
       const remote = detected.remotes.find((r) => r.name === "origin");
       if (remote === undefined || remote.url === "") return { kind: "no_match" };
       const normOrigin = normalizeOriginUrl(remote.url);
-      const candidates = projects
-        .findByOriginUrl(normOrigin)
-        .filter((p) => p.status === "active");
+      const candidates = projects.findByOriginUrl(normOrigin).filter((p) => p.status === "active");
       if (candidates.length === 0) return { kind: "no_match" };
       if (candidates.length === 1) {
         const project = candidates[0];
@@ -622,10 +595,7 @@ export function createProjectService(
     db.withAuditContext(context, () => {
       projects.updateRepoPath(project.id, newPath);
     });
-    logger.info(
-      { projectId: project.id, oldPath, newPath },
-      "repo_path updated by cwd match",
-    );
+    logger.info({ projectId: project.id, oldPath, newPath }, "repo_path updated by cwd match");
   }
 
   return {

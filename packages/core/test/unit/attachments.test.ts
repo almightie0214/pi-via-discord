@@ -1,10 +1,13 @@
+import { mkdtemp, readFile, rm } from "node:fs/promises";
+import { tmpdir } from "node:os";
+import path from "node:path";
 import type { Config } from "@pi-via-discord/config";
 import { createNoopLogger } from "@pi-via-discord/observability";
 import { compilePatterns } from "@pi-via-discord/redaction";
 import { describe, expect, it } from "vitest";
 import {
-  createAttachmentProcessor,
   type IncomingAttachment,
+  createAttachmentProcessor,
 } from "../../src/message-pipeline/index.js";
 
 const EMPTY_PATTERNS = compilePatterns([]);
@@ -72,25 +75,36 @@ describe("AttachmentProcessor", () => {
   });
 
   it("classifies images and emits an inline marker", async () => {
-    const p = createAttachmentProcessor({
-      config: configWith(),
-      redaction: EMPTY_PATTERNS,
-      logger: createNoopLogger(),
-    });
-    const r = await p.process({
-      attachments: [
-        att({
-          filename: "shot.png",
-          contentType: "image/png",
-          size: 100_000,
-        }),
-      ],
-      workspaceId: "ws",
-      messageId: "m",
-    });
-    expect(r[0]?.decision).toBe("accepted_inline");
-    expect(r[0]?.category).toBe("image");
-    expect(r[0]?.inlineContent).toContain("[image: shot.png");
+    const uploadsRoot = await mkdtemp(path.join(tmpdir(), "pi-attachments-"));
+    try {
+      const p = createAttachmentProcessor({
+        config: configWith(),
+        redaction: EMPTY_PATTERNS,
+        logger: createNoopLogger(),
+        uploadsRoot,
+        fetchImpl: fakeFetch("image-bytes"),
+      });
+      const r = await p.process({
+        channelId: "channel-1",
+        attachments: [
+          att({
+            filename: "shot.png",
+            contentType: "image/png",
+            size: 100_000,
+          }),
+        ],
+        workspaceId: "ws",
+        messageId: "m",
+      });
+      expect(r[0]?.decision).toBe("accepted_inline");
+      expect(r[0]?.category).toBe("image");
+      expect(r[0]?.inlineContent).toBe("[image attached: shot.png]");
+      const expectedPath = path.join(uploadsRoot, "channel-1", "shot.png");
+      expect(r[0]?.filePath).toBe(expectedPath);
+      expect(await readFile(expectedPath, "utf8")).toBe("image-bytes");
+    } finally {
+      await rm(uploadsRoot, { recursive: true, force: true });
+    }
   });
 
   it("rejects SVGs by default", async () => {

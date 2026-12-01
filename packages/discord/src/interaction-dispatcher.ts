@@ -205,7 +205,9 @@ export function createInteractionDispatcher(
     }
   }
 
-  function isAutocompleteInteraction(interaction: Interaction): interaction is AutocompleteInteraction {
+  function isAutocompleteInteraction(
+    interaction: Interaction,
+  ): interaction is AutocompleteInteraction {
     const maybe = interaction as { isAutocomplete?: unknown };
     return typeof maybe.isAutocomplete === "function" && maybe.isAutocomplete() === true;
   }

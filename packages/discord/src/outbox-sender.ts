@@ -66,12 +66,12 @@ function renderTemplate(templateId: string, args: Record<string, unknown>): stri
   switch (templateId) {
     case "task.welcome":
       return [
-        `🚀 **Task started**`,
+        "🚀 **Task started**",
         `Branch: \`${a("branch")}\``,
         `Base: \`${a("base")}\``,
         `Worktree: \`${a("worktree")}\``,
-        ``,
-        `Talk to pi in this thread — every message becomes a prompt the agent runs.`,
+        "",
+        "Talk to pi in this thread — every message becomes a prompt the agent runs.",
       ].join("\n");
     case "task.failed_create":
       return `❌ **Task creation failed** — \`${a("reason")}\``;
@@ -99,10 +99,10 @@ function renderTemplate(templateId: string, args: Record<string, unknown>): stri
     }
     case "approval.external_change":
       return [
-        `⚠️ **External changes detected**`,
+        "⚠️ **External changes detected**",
         `The worktree was modified outside this bot's control.`,
         `Reason: ${a("reason")}`,
-        `Proceed to keep going on top of the new state, or abort to cancel the job.`,
+        "Proceed to keep going on top of the new state, or abort to cancel the job.",
       ].join("\n");
     default: {
       const argsStr = Object.entries(args)

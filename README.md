@@ -1,5 +1,7 @@
 # pi-via-discord
 
+[![CI](https://github.com/almightie0214/pi-via-discord/actions/workflows/build.yml/badge.svg?branch=main&event=push)](https://github.com/almightie0214/pi-via-discord/actions/workflows/build.yml)
+
 *Read this in [한국어](./README.ko.md).*
 
 A Discord bot that turns each thread into a **long-lived pi coding-agent

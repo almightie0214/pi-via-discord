@@ -12,16 +12,17 @@ const Database = require("better-sqlite3");
 const argPath = process.argv[2];
 const dbPath =
   argPath ??
-  process.env.PI_VIA_DISCORD_HOME
-    ? path.join(process.env.PI_VIA_DISCORD_HOME ?? homedir(), "pi-via-discord.sqlite")
-    : path.join(homedir(), ".pi-via-discord", "pi-via-discord.sqlite");
+  path.join(
+    process.env.PI_VIA_DISCORD_HOME ?? path.join(homedir(), ".pi-via-discord"),
+    "pi-via-discord.sqlite",
+  );
 
-console.log(`Reading: ${dbPath}\n`);
+process.stdout.write(`Reading: ${dbPath}\n\n`);
 
 const db = new Database(dbPath, { readonly: true, fileMustExist: true });
 const rows = db.prepare("SELECT key, value FROM settings ORDER BY key").all();
 for (const r of rows) {
-  console.log(`  ${r.key} = ${r.value}`);
+  process.stdout.write(`  ${r.key} = ${r.value}\n`);
 }
-console.log(`\n(${rows.length} rows)`);
+process.stdout.write(`\n(${rows.length} rows)\n`);
 db.close();

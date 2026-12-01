@@ -1,6 +1,6 @@
 import * as fsp from "node:fs/promises";
 import * as path from "node:path";
-import { createAdapter } from "@pi-via-discord/platform";
+import { getPlatformAdapter } from "@pi-via-discord/platform";
 import { execa } from "execa";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { createGitService } from "../../src/index.js";
@@ -8,7 +8,7 @@ import { type TestRepo, makeBareRemote, makeTestRepo } from "../helpers/repo.js"
 
 describe("GitService — real git CLI", () => {
   let repo: TestRepo;
-  const platform = createAdapter({});
+  const platform = getPlatformAdapter();
   const git = createGitService({ platform });
 
   beforeAll(async () => {

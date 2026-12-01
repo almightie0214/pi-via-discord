@@ -3,10 +3,7 @@ import { tmpdir } from "node:os";
 import path from "node:path";
 import { setTimeout as sleep } from "node:timers/promises";
 import type { Config } from "@pi-via-discord/config";
-import {
-  createMetricsRegistry,
-  createNoopLogger,
-} from "@pi-via-discord/observability";
+import { createMetricsRegistry, createNoopLogger } from "@pi-via-discord/observability";
 import { compilePatterns } from "@pi-via-discord/redaction";
 import {
   type AuditContext,
@@ -20,25 +17,19 @@ import {
   pad19,
   runMigrations,
 } from "@pi-via-discord/storage";
-import { afterEach, beforeEach, describe, expect, it } from "vitest";
+import { afterEach, describe, expect, it } from "vitest";
 import {
+  type IncomingMessage,
+  type MessagePipeline,
   builtinNLPatterns,
   createAttachmentProcessor,
   createDebounceWindow,
   createLaneRouter,
   createMessagePipeline,
   createNLClassifier,
-  type IncomingMessage,
-  type MessagePipeline,
 } from "../../src/message-pipeline/index.js";
-import type {
-  ControlBus,
-  JobDispatcher,
-} from "../../src/message-pipeline/index.js";
-import type {
-  PairingService,
-  AuthorizationResult,
-} from "../../src/pairing/index.js";
+import type { ControlBus, JobDispatcher } from "../../src/message-pipeline/index.js";
+import type { AuthorizationResult, PairingService } from "../../src/pairing/index.js";
 import type { ProjectService } from "../../src/project/index.js";
 import type { WorkspaceService } from "../../src/workspace/index.js";
 
@@ -118,20 +109,6 @@ function buildConfig(): Config {
   };
 }
 
-function fakePairing(role: "owner" | "contributor" | null = "owner"): PairingService {
-  return {
-    isPaired: () => true,
-    authorize: (): AuthorizationResult =>
-      role === null
-        ? {
-            authorized: false,
-            role: null,
-            reason: "not_owner_not_collab",
-          }
-        : { authorized: true, role },
-  } as unknown as PairingService;
-}
-
 interface Harness {
   db: Database;
   homeDir: string;
@@ -140,23 +117,23 @@ interface Harness {
   dispatchedRead: number;
   dispatchedMutate: number;
   controlDispatched: number;
-  setRole: (
-    role: "owner" | "contributor" | "viewer" | null,
-  ) => void;
+  setRole: (role: "owner" | "contributor" | "viewer" | null) => void;
 }
 
-async function setupHarness(opts: {
-  pairingRole?: "owner" | "contributor" | "viewer" | null;
-  workspaceStatus?:
-    | "creating"
-    | "active"
-    | "failed_create"
-    | "closed"
-    | "quarantined"
-    | "orphaned"
-    | "ignored";
-  insertWorkspace?: boolean;
-} = {}): Promise<Harness> {
+async function setupHarness(
+  opts: {
+    pairingRole?: "owner" | "contributor" | "viewer" | null;
+    workspaceStatus?:
+      | "creating"
+      | "active"
+      | "failed_create"
+      | "closed"
+      | "quarantined"
+      | "orphaned"
+      | "ignored";
+    insertWorkspace?: boolean;
+  } = {},
+): Promise<Harness> {
   const homeDir = await mkdtemp(path.join(tmpdir(), "pi-via-discord-mp-"));
   const dbPath = path.join(homeDir, "test.sqlite");
   const db = await openDatabase({ path: dbPath });
@@ -195,22 +172,16 @@ async function setupHarness(opts: {
     });
     const status = opts.workspaceStatus ?? "active";
     if (status === "active") {
-      db.withAuditContext(TEST_AUDIT, () =>
-        workspaces.transitionToActive(WS_ID),
-      );
+      db.withAuditContext(TEST_AUDIT, () => workspaces.transitionToActive(WS_ID));
     } else if (status === "failed_create") {
-      db.withAuditContext(TEST_AUDIT, () =>
-        workspaces.transitionToFailedCreate(WS_ID, "test"),
-      );
+      db.withAuditContext(TEST_AUDIT, () => workspaces.transitionToFailedCreate(WS_ID, "test"));
     } else if (status === "closed") {
       db.withAuditContext(TEST_AUDIT, () => {
         workspaces.transitionToActive(WS_ID);
         workspaces.transitionToClosed(WS_ID);
       });
     } else if (status === "ignored") {
-      db.withAuditContext(TEST_AUDIT, () =>
-        workspaces.transitionToIgnored(WS_ID),
-      );
+      db.withAuditContext(TEST_AUDIT, () => workspaces.transitionToIgnored(WS_ID));
     } else if (status === "creating") {
       // already in creating
     }
@@ -219,8 +190,7 @@ async function setupHarness(opts: {
   const config = buildConfig();
   const logger = createNoopLogger();
   const metrics = createMetricsRegistry();
-  let currentRole: "owner" | "contributor" | "viewer" | null =
-    opts.pairingRole ?? "owner";
+  let currentRole: "owner" | "contributor" | "viewer" | null = opts.pairingRole ?? "owner";
   const pairing: PairingService = {
     isPaired: () => true,
     authorize: (): AuthorizationResult => {
@@ -235,16 +205,13 @@ async function setupHarness(opts: {
     },
   } as unknown as PairingService;
   const project: ProjectService = {
-    getByChannel: (_g, c) =>
-      c === CHANNEL ? projects.getById(PROJECT_ID) : null,
+    getByChannel: (_g, c) => (c === CHANNEL ? projects.getById(PROJECT_ID) : null),
     getById: (id) => projects.getById(id),
   } as unknown as ProjectService;
   const workspace: WorkspaceService = {
-    getByThread: (threadId) =>
-      threadId === THREAD ? workspaces.getById(WS_ID) : null,
+    getByThread: (threadId) => (threadId === THREAD ? workspaces.getById(WS_ID) : null),
     getById: (id) => workspaces.getById(id),
-    incrementIgnoredMessageCount: (id) =>
-      workspaces.incrementIgnoredMessageCount(id),
+    incrementIgnoredMessageCount: (id) => workspaces.incrementIgnoredMessageCount(id),
     tryAdoptThread: async () => ({
       ok: false,
       reason: "channel_not_bound",
@@ -317,9 +284,7 @@ async function setupHarness(opts: {
   };
 }
 
-function makeMessage(
-  over: Partial<IncomingMessage> & { messageId: string },
-): IncomingMessage {
+function makeMessage(over: Partial<IncomingMessage> & { messageId: string }): IncomingMessage {
   return {
     messageId: over.messageId,
     channelId: over.channelId ?? THREAD,
@@ -348,9 +313,7 @@ describe("MessagePipeline — ingest", () => {
     h = await setupHarness();
     const inbox = createInboxRepo(h.db);
     const cursors = createMessageCursorRepo(h.db);
-    const r = await h.pipeline.ingest(
-      makeMessage({ messageId: "1001", isBot: true }),
-    );
+    const r = await h.pipeline.ingest(makeMessage({ messageId: "1001", isBot: true }));
     expect(r.kind).toBe("ignored");
     if (r.kind === "ignored") expect(r.reason).toBe("bot_message");
     expect(inbox.getById(pad19("1001"))).toBeNull();
@@ -445,9 +408,7 @@ describe("MessagePipeline — ingest", () => {
 
   it("rejects messages on root TEXT channel with text_channel_no_thread", async () => {
     h = await setupHarness();
-    const r = await h.pipeline.ingest(
-      makeMessage({ messageId: "1008", channelType: "TEXT" }),
-    );
+    const r = await h.pipeline.ingest(makeMessage({ messageId: "1008", channelType: "TEXT" }));
     expect(r.kind).toBe("ignored");
     if (r.kind === "ignored") {
       expect(r.reason).toBe("text_channel_no_thread");

@@ -235,9 +235,7 @@ export function createProjectRepo(db: Database): ProjectRepo {
         params.push(opts.guildId);
       }
       sql += " ORDER BY created_at";
-      const rows = db
-        .prepare<string[], ProjectRowDb>(sql)
-        .all(...params);
+      const rows = db.prepare<string[], ProjectRowDb>(sql).all(...params);
       return rows.map(rowFromDb);
     },
     updateRepoPath(id, newPath) {
@@ -282,14 +280,7 @@ export function createProjectRepo(db: Database): ProjectRepo {
       }
       const name = patch.name ?? existing.name;
       const now = new Date().toISOString();
-      stmtUpdateChannel.run(
-        patch.guildId,
-        patch.channelId,
-        patch.type,
-        name,
-        now,
-        id,
-      );
+      stmtUpdateChannel.run(patch.guildId, patch.channelId, patch.type, name, now, id);
     },
   };
 }

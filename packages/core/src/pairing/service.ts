@@ -2,18 +2,9 @@ import { createHash, randomInt, timingSafeEqual } from "node:crypto";
 import { hostname } from "node:os";
 import type { Config } from "@pi-via-discord/config";
 import type { Logger, MetricsRegistry } from "@pi-via-discord/observability";
-import {
-  type AuditContext,
-  type Database,
-  createSettingsRepo,
-} from "@pi-via-discord/storage";
+import { type AuditContext, type Database, createSettingsRepo } from "@pi-via-discord/storage";
 import { ulid } from "ulid";
-import {
-  AlreadyPaired,
-  InvalidApplicationId,
-  InvalidGuildId,
-  InvalidUserId,
-} from "./errors.js";
+import { AlreadyPaired, InvalidApplicationId, InvalidGuildId, InvalidUserId } from "./errors.js";
 import type {
   AuthorizationResult,
   ClaimResult,
@@ -39,13 +30,6 @@ const KEY_GUILDS = "allowed_guild_ids";
 const KEY_COLLABS = "collaborators";
 const KEY_CODE_HASH = "pairing_dm_code_hash";
 const KEY_CODE_EXPIRES = "pairing_dm_code_expires_at";
-
-interface DmCodeRecord {
-  code: string;
-  codeHash: string;
-  expiresAt: number;
-  startedAt: number;
-}
 
 export interface PairingService {
   state(): PairingState;
@@ -83,11 +67,7 @@ export interface PairingService {
     context: AuditContext,
   ): void;
   removeCollaborator(userId: string, context: AuditContext): void;
-  updateCollaboratorRole(
-    userId: string,
-    role: CollaboratorRole,
-    context: AuditContext,
-  ): void;
+  updateCollaboratorRole(userId: string, role: CollaboratorRole, context: AuditContext): void;
   listCollaborators(): Collaborator[];
   isCollaborator(userId: string): { yes: boolean; role: CollaboratorRole | null };
 
@@ -105,12 +85,9 @@ export interface CreatePairingServiceOptions {
   readonly metrics?: MetricsRegistry;
 }
 
-export function createPairingService(
-  opts: CreatePairingServiceOptions,
-): PairingService {
+export function createPairingService(opts: CreatePairingServiceOptions): PairingService {
   const { db, config, logger, metrics } = opts;
   const settings = createSettingsRepo(db);
-  let activeCode: DmCodeRecord | null = null;
   const mismatchTracker = new Map<string, { count: number; firstAt: number }>();
 
   function parseGuildList(): string[] {
@@ -175,7 +152,6 @@ export function createPairingService(
   }
 
   function clearActiveCode(context: AuditContext = { source: "system", actor: null }): void {
-    activeCode = null;
     db.withAuditContext(context, () => {
       settings.delete(KEY_CODE_HASH);
       settings.delete(KEY_CODE_EXPIRES);
@@ -233,12 +209,7 @@ export function createPairingService(
   function pairedMode(): PairingMode {
     const m = settings.get(KEY_MODE);
     if (m === null) return "unpaired";
-    if (
-      m === "config" ||
-      m === "dm_code" ||
-      m === "auto_first_guild" ||
-      m === "cli_set"
-    ) {
+    if (m === "config" || m === "dm_code" || m === "auto_first_guild" || m === "cli_set") {
       return m;
     }
     return "unpaired";
@@ -282,21 +253,16 @@ export function createPairingService(
 
   function startDmCodePairing(o?: { ttlMs?: number }): { code: string; expiresAt: string } {
     const ttlMs = o?.ttlMs ?? config.pairing.dmCodeTtlMs;
-    activeCode = null;
 
     const code = generateCode();
     const codeHash = sha256Hex(code);
     const expiresAt = Date.now() + ttlMs;
-    activeCode = { code, codeHash, expiresAt, startedAt: Date.now() };
 
     db.withAuditContext({ source: "startup", actor: null }, () => {
       settings.set(KEY_CODE_HASH, codeHash);
       settings.set(KEY_CODE_EXPIRES, new Date(expiresAt).toISOString());
     });
-    logger.info(
-      { expiresAt: new Date(expiresAt).toISOString() },
-      "pairing dm code generated",
-    );
+    logger.info({ expiresAt: new Date(expiresAt).toISOString() }, "pairing dm code generated");
     return { code, expiresAt: new Date(expiresAt).toISOString() };
   }
 
@@ -338,7 +304,6 @@ export function createPairingService(
         settings.delete(KEY_CODE_EXPIRES);
       });
     })();
-    activeCode = null;
     logger.info({ ownerId: sender.userId }, "owner paired via dm code");
     incMetric("pairing.dm_code_success_total");
     return { ok: true, ownerId: sender.userId };
@@ -512,7 +477,6 @@ export function createPairingService(
         settings.delete(KEY_CODE_EXPIRES);
       });
     })();
-    activeCode = null;
     logger.warn({ by: context.actor }, "pairing reset");
   }
 
@@ -531,7 +495,6 @@ export function createPairingService(
         settings.delete(KEY_CODE_EXPIRES);
       });
     })();
-    activeCode = null;
     logger.warn({ by: context.actor }, "pairing hard-reset");
   }
 

@@ -174,9 +174,7 @@ export function createAttachmentProcessor(
   // crashed bootstrap with "path argument must be string" when the
   // root was undefined — guard early.
   const uploadsRoot =
-    typeof opts.uploadsRoot === "string" && opts.uploadsRoot.length > 0
-      ? opts.uploadsRoot
-      : null;
+    typeof opts.uploadsRoot === "string" && opts.uploadsRoot.length > 0 ? opts.uploadsRoot : null;
   if (uploadsRoot === null && opts.uploadsRoot !== undefined) {
     opts.logger.warn(
       { uploadsRoot: opts.uploadsRoot, type: typeof opts.uploadsRoot },
@@ -299,10 +297,7 @@ export function createAttachmentProcessor(
             await fsp.mkdir(uploadDir, { recursive: true });
             const absPath = path.join(uploadDir, safeFilename);
             await fsp.writeFile(absPath, bytes);
-            opts.logger.debug(
-              { absPath, size: bytes.length },
-              "attachments: image saved to disk",
-            );
+            opts.logger.debug({ absPath, size: bytes.length }, "attachments: image saved to disk");
             out.push({
               attachmentId: att.id,
               filename: safeFilename,

@@ -738,8 +738,7 @@ function modelMatchesPattern(model: NormalizedPiModel, rawPattern: string): bool
   }
   if (full.toLowerCase() === lower || model.id.toLowerCase() === lower) return true;
   return (
-    model.id.toLowerCase().includes(lower) ||
-    (model.name !== undefined && model.name.toLowerCase().includes(lower))
+    model.id.toLowerCase().includes(lower) || (model.name?.toLowerCase().includes(lower) ?? false)
   );
 }
 
@@ -803,7 +802,7 @@ async function writeEnabledModelPatterns(
   for (const filePath of await settingsFilePaths(services)) {
     const settings = (await readJsonFile(filePath)) ?? {};
     if (patterns === undefined) {
-      delete settings.enabledModels;
+      settings.enabledModels = undefined;
     } else {
       settings.enabledModels = [...patterns];
     }
@@ -924,7 +923,8 @@ const piScopedModels: SlashCommandHandler = async ({ interaction, services }) =>
       const currentIds = new Set(filterEnabledModels(models, current).map(fullModelId));
       if (action === "enable") currentIds.add(selected);
       else currentIds.delete(selected);
-      const next = currentIds.size === allIds.length ? undefined : allIds.filter((id) => currentIds.has(id));
+      const next =
+        currentIds.size === allIds.length ? undefined : allIds.filter((id) => currentIds.has(id));
       await writeEnabledModelPatterns(services, next);
       const snap = services.admin.piPool.get(ws.id);
       if (snap !== undefined && !snap.hasActiveJob) {
@@ -940,7 +940,10 @@ const piScopedModels: SlashCommandHandler = async ({ interaction, services }) =>
     }
 
     await interaction.editReply(
-      truncateLines(`**Scoped models** (${models.length} total)`, formatModelLines(models, current)),
+      truncateLines(
+        `**Scoped models** (${models.length} total)`,
+        formatModelLines(models, current),
+      ),
     );
   } catch (err) {
     await interaction.editReply(`scoped-models failed: ${shortError(err)}`);
@@ -1269,9 +1272,7 @@ const logsCommand: SlashCommandHandler = async ({ interaction, services }) => {
 function resolveProjectFromInteraction(
   interaction: ChatInputCommandInteraction,
   services: SlashCommandServices,
-):
-  | { projectId: string; basePath: string; baseKind: "worktree" | "repo" }
-  | { error: string } {
+): { projectId: string; basePath: string; baseKind: "worktree" | "repo" } | { error: string } {
   const ws = services.workspace.getByThread(interaction.channelId);
   if (ws !== null) {
     return { projectId: ws.projectId, basePath: ws.worktreePath, baseKind: "worktree" };
@@ -1411,7 +1412,7 @@ const pwdCommand: SlashCommandHandler = async ({ interaction, services }) => {
     // Always re-fetch project for repoPath/name (works for both thread + channel paths)
     const projRow =
       interaction.guildId !== null
-        ? services.project.getByChannel(interaction.guildId, interaction.channelId) ?? null
+        ? (services.project.getByChannel(interaction.guildId, interaction.channelId) ?? null)
         : null;
     if (projRow !== null) {
       projectName = projRow.name;
@@ -1443,9 +1444,7 @@ const pwdCommand: SlashCommandHandler = async ({ interaction, services }) => {
 
   if (projectId === null && workspaceId === null) {
     lines.push("");
-    lines.push(
-      "_(no project bound to this channel; bind one with `/project bind repo:<path>`)_",
-    );
+    lines.push("_(no project bound to this channel; bind one with `/project bind repo:<path>`)_");
   }
 
   await interaction.editReply(lines.join("\n"));
@@ -1547,7 +1546,9 @@ const adminPiUpdate: SlashCommandHandler = async ({ interaction, services }) => 
   const run = await spawnCapture("pi", ["update"], { timeoutMs: 5 * 60_000 });
   if (run.code !== 0) {
     const detail = tailForDiscord(run.stderr || run.stdout || run.err || "(no output)");
-    await interaction.editReply(`❌ \`pi update\` failed (exit ${run.code}):\n\`\`\`\n${detail}\n\`\`\``);
+    await interaction.editReply(
+      `❌ \`pi update\` failed (exit ${run.code}):\n\`\`\`\n${detail}\n\`\`\``,
+    );
     return;
   }
 
@@ -1559,8 +1560,7 @@ const adminPiUpdate: SlashCommandHandler = async ({ interaction, services }) => 
     mirrorWarnings = r.warnings;
   } catch (err) {
     await interaction.editReply(
-      `⚠️ pi updated, but mirror refresh failed: ${shortError(err)}\n` +
-        "Existing pi children still on old version; restart the bot (\`/admin self-update\`) to recover.",
+      `⚠️ pi updated, but mirror refresh failed: ${shortError(err)}\nExisting pi children still on old version; restart the bot (\`/admin self-update\`) to recover.`,
     );
     return;
   }
@@ -1592,12 +1592,12 @@ const adminPiUpdate: SlashCommandHandler = async ({ interaction, services }) => 
   }
 
   const lines: string[] = [
-    `✅ \`pi update\` completed (exit 0).`,
+    "✅ `pi update` completed (exit 0).",
     `Pi children: ${recycledNow} recycled immediately, ${queued} queued for recycle after current job.`,
   ];
   if (queued > 0 && !force) {
     lines.push(
-      `_Active conversations keep their current pi binary until their next message after the in-flight job finishes._`,
+      "_Active conversations keep their current pi binary until their next message after the in-flight job finishes._",
     );
   }
   if (mirrorWarnings.length > 0) {
@@ -1618,7 +1618,9 @@ const adminSelfUpdate: SlashCommandHandler = async ({ interaction, services }) =
   });
   if (pull.code !== 0) {
     const detail = tailForDiscord(pull.stderr || pull.stdout || pull.err || "(no output)");
-    await interaction.editReply(`❌ \`git pull\` failed (exit ${pull.code}):\n\`\`\`\n${detail}\n\`\`\``);
+    await interaction.editReply(
+      `❌ \`git pull\` failed (exit ${pull.code}):\n\`\`\`\n${detail}\n\`\`\``,
+    );
     return;
   }
   if (pull.stdout.includes("Already up to date")) {
@@ -1832,11 +1834,7 @@ const adminBotLog: SlashCommandHandler = async ({ interaction, services }) => {
     }
     const stamp = new Date().toISOString().replace(/[:.]/g, "-");
     const filename = `bot-log-${stamp}.txt`;
-    const header =
-      `# pi-via-discord bot log\n` +
-      `# file: ${logPath}\n` +
-      `# lines: ${allLines.length === 0 ? 0 : tail.split(/\r?\n/).length} of ${grep !== "" ? `matching "${grep}"` : "tail"} (requested ${lines})\n` +
-      `# captured: ${new Date().toISOString()}\n\n`;
+    const header = `# pi-via-discord bot log\n# file: ${logPath}\n# lines: ${allLines.length === 0 ? 0 : tail.split(/\r?\n/).length} of ${grep !== "" ? `matching "${grep}"` : "tail"} (requested ${lines})\n# captured: ${new Date().toISOString()}\n\n`;
     const attachmentBuffer = Buffer.from(header + body, "utf8");
     try {
       await (channel as { send: (opts: unknown) => Promise<unknown> }).send({
@@ -1878,7 +1876,9 @@ async function modelAutocomplete(
   try {
     const models = await getPiModels(services, ws.id);
     const scoped =
-      scope === "enabled" ? filterEnabledModels(models, await readEnabledModelPatterns(services)) : models;
+      scope === "enabled"
+        ? filterEnabledModels(models, await readEnabledModelPatterns(services))
+        : models;
     const query = focusedOption(interaction);
     const choices = scoped
       .filter((m) => {

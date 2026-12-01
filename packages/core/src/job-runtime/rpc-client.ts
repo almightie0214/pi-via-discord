@@ -2,7 +2,12 @@
 
 import { EventEmitter } from "node:events";
 import type { Logger } from "@pi-via-discord/observability";
-import type { ExitInfo, ManagedChild, PlatformAdapter, ProcessHandle } from "@pi-via-discord/platform";
+import type {
+  ExitInfo,
+  ManagedChild,
+  PlatformAdapter,
+  ProcessHandle,
+} from "@pi-via-discord/platform";
 import { ulid } from "ulid";
 import {
   PiChildCrashed,

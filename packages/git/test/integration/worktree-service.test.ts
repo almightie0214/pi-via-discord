@@ -2,14 +2,14 @@ import * as fsp from "node:fs/promises";
 import { tmpdir } from "node:os";
 import * as path from "node:path";
 import { createNoopLogger } from "@pi-via-discord/observability";
-import { createAdapter } from "@pi-via-discord/platform";
+import { getPlatformAdapter } from "@pi-via-discord/platform";
 import { execa } from "execa";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import { type WorktreeService, createGitService, createWorktreeService } from "../../src/index.js";
 import { type TestRepo, makeTestRepo } from "../helpers/repo.js";
 
 describe("WorktreeService — real git CLI", () => {
-  const platform = createAdapter({});
+  const platform = getPlatformAdapter();
   const git = createGitService({ platform });
   const logger = createNoopLogger();
   let repo: TestRepo;

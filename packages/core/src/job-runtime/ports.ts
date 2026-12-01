@@ -72,10 +72,7 @@ export interface ReplyRendererPort {
       usage: unknown;
     },
   ): void;
-  finalize(
-    jobId: string,
-    info: { status: string; exitCode: number | null },
-  ): void | Promise<void>;
+  finalize(jobId: string, info: { status: string; exitCode: number | null }): void | Promise<void>;
   /** docs/07 §4.5 — agent_start / agent_end / auto_retry_* pass-through. */
   forwardEvent?(jobId: string, event: RpcEvent): void;
 }

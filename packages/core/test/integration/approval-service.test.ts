@@ -1,3 +1,4 @@
+import assert from "node:assert/strict";
 import { mkdtemp, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import path from "node:path";
@@ -319,7 +320,8 @@ describe("ApprovalService — button interaction rejections", () => {
     if (pending.length !== 1) {
       throw new Error(`expected 1 pending approval, got ${pending.length}`);
     }
-    const row = pending[0]!;
+    const row = pending[0];
+    assert.ok(row);
     return { approvalId: row.id, nonce: row.nonce, decisionPromise };
   }
 
@@ -456,7 +458,8 @@ describe("ApprovalService — external change gate", () => {
     const approvals = createApprovalRepo(h.db);
     const pending = approvals.listPending();
     expect(pending).toHaveLength(1);
-    const row = pending[0]!;
+    const row = pending[0];
+    assert.ok(row);
     expect(row.action).toBe("external_change");
     const r = await h.service.handleButtonInteraction({
       customId: `external_change:${row.id}:${row.nonce}:proceed`,
@@ -484,7 +487,8 @@ describe("ApprovalService — external change gate", () => {
     });
     await sleep(50);
     const approvals = createApprovalRepo(h.db);
-    const row = approvals.listPending()[0]!;
+    const row = approvals.listPending()[0];
+    assert.ok(row);
     await h.service.handleButtonInteraction({
       customId: `external_change:${row.id}:${row.nonce}:abort`,
       clickedBy: OWNER,
@@ -581,7 +585,8 @@ describe("ApprovalService — handleExtensionUiRequest (M12 P4 / DV-003 trigger)
       },
     });
     expect(r.type).toBe("extension_ui_response");
-    expect(r.value).toBe(true);
+    expect(r.confirmed).toBe(true);
+    expect(r.value).toBeUndefined();
   });
 
   it("safe-deny when neither meta nor message body provides usable shape", async () => {
@@ -596,7 +601,8 @@ describe("ApprovalService — handleExtensionUiRequest (M12 P4 / DV-003 trigger)
         // No meta, no JSON message — adhoc confirm path.
       },
     });
-    expect(r.value).toBe(false);
+    expect(r.confirmed).toBe(false);
+    expect(r.value).toBeUndefined();
     expect(r.error?.message).toMatch(/policy extension metadata/);
   });
 
@@ -640,7 +646,8 @@ describe("ApprovalService — handleExtensionUiRequest (M12 P4 / DV-003 trigger)
       messageId: "msg-1",
     });
     const result = await handlerPromise;
-    expect(result.value).toBe(false);
+    expect(result.confirmed).toBe(false);
+    expect(result.value).toBeUndefined();
   });
 });
 

@@ -1,12 +1,10 @@
+import assert from "node:assert/strict";
 import { mkdtemp, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import path from "node:path";
 import { setTimeout as sleep } from "node:timers/promises";
 import type { Config } from "@pi-via-discord/config";
-import {
-  createMetricsRegistry,
-  createNoopLogger,
-} from "@pi-via-discord/observability";
+import { createMetricsRegistry, createNoopLogger } from "@pi-via-discord/observability";
 import { compilePatterns } from "@pi-via-discord/redaction";
 import {
   type Database,
@@ -15,11 +13,11 @@ import {
   openDatabase,
   runMigrations,
 } from "@pi-via-discord/storage";
-import { afterEach, beforeEach, describe, expect, it } from "vitest";
+import { afterEach, describe, expect, it } from "vitest";
 import {
+  type ReplyRenderer,
   createOutboxService,
   createReplyRenderer,
-  type ReplyRenderer,
 } from "../../src/reply/index.js";
 
 const JOB_ID = "01HJOB10AAAAAAAAAAAAAAAAAA";
@@ -27,12 +25,14 @@ const WS_ID = "01HWS10AAAAAAAAAAAAAAAAAAA";
 const THREAD = "999999999999999999";
 const OWNER = "888888888888888888";
 
-function makeConfig(over: {
-  minIntervalMs?: number;
-  maxBufferMs?: number;
-  continuationThreshold?: number;
-  finalFlushAlways?: boolean;
-} = {}): Config {
+function makeConfig(
+  over: {
+    minIntervalMs?: number;
+    maxBufferMs?: number;
+    continuationThreshold?: number;
+    finalFlushAlways?: boolean;
+  } = {},
+): Config {
   return {
     discord: {
       token: "t",
@@ -142,9 +142,7 @@ interface Harness {
   cleanup: () => Promise<void>;
 }
 
-async function setupHarness(
-  over: Parameters<typeof makeConfig>[0] = {},
-): Promise<Harness> {
+async function setupHarness(over: Parameters<typeof makeConfig>[0] = {}): Promise<Harness> {
   const dir = await mkdtemp(path.join(tmpdir(), "pi-via-discord-reply-"));
   const dbPath = path.join(dir, "test.sqlite");
   const db = await openDatabase({ path: dbPath });
@@ -199,7 +197,8 @@ describe("ReplyRenderer — begin/finalize flow", () => {
     const outbox = createOutboxRepo(h.db);
     const pending = outbox.listPending(10);
     expect(pending).toHaveLength(1);
-    const payload = JSON.parse(pending[0]!.payloadJson) as {
+    assert.ok(pending[0]);
+    const payload = JSON.parse(pending[0].payloadJson) as {
       refKind: string;
       text: string;
     };
@@ -220,7 +219,8 @@ describe("ReplyRenderer — begin/finalize flow", () => {
       lane: "mutate",
     });
     const outbox = createOutboxRepo(h.db);
-    const initial = outbox.listPending(10)[0]!;
+    const initial = outbox.listPending(10)[0];
+    assert.ok(initial);
     h.outboxService.markSent(initial.id, { discordMessageId: "M-1" });
     const state = h.renderer.getState(JOB_ID);
     expect(state?.primaryMessageId).toBe("M-1");
@@ -239,13 +239,15 @@ describe("ReplyRenderer — begin/finalize flow", () => {
       lane: "mutate",
     });
     const outbox = createOutboxRepo(h.db);
-    const initial = outbox.listPending(10)[0]!;
+    const initial = outbox.listPending(10)[0];
+    assert.ok(initial);
     h.outboxService.markSent(initial.id, { discordMessageId: "M-1" });
     await h.renderer.finalize(JOB_ID, { status: "success", exitCode: 0 });
     const pending = outbox.listPending(10);
     const final = pending.find((r) => r.kind === "final");
     expect(final).toBeDefined();
-    const payload = JSON.parse(final!.payloadJson) as {
+    assert.ok(final);
+    const payload = JSON.parse(final.payloadJson) as {
       refKind: string;
       targetMessageId: string;
       text: string;
@@ -268,11 +270,10 @@ describe("ReplyRenderer — begin/finalize flow", () => {
     });
     await h.renderer.finalize(JOB_ID, { status: "failed", exitCode: 1 });
     const outbox = createOutboxRepo(h.db);
-    const finals = outbox
-      .listPending(10)
-      .filter((r) => r.kind === "final");
+    const finals = outbox.listPending(10).filter((r) => r.kind === "final");
     expect(finals).toHaveLength(1);
-    const payload = JSON.parse(finals[0]!.payloadJson) as {
+    assert.ok(finals[0]);
+    const payload = JSON.parse(finals[0].payloadJson) as {
       refKind: string;
     };
     expect(payload.refKind).toBe("send_final_new");
@@ -299,10 +300,9 @@ describe("ReplyRenderer — coalescing and continuation", () => {
       lane: "mutate",
     });
     const outbox = createOutboxRepo(h.db);
-    h.outboxService.markSent(
-      outbox.listPending(10)[0]!.id,
-      { discordMessageId: "M-1" },
-    );
+    const initial = outbox.listPending(10)[0];
+    assert.ok(initial);
+    h.outboxService.markSent(initial.id, { discordMessageId: "M-1" });
     // Pretend a previous edit just happened so the "immediate flush"
     // pathway sees lastEditAt fresh and stays in coalesce mode.
     const stateSeed = h.renderer.getState(JOB_ID);
@@ -312,11 +312,10 @@ describe("ReplyRenderer — coalescing and continuation", () => {
     h.renderer.appendTextDelta(JOB_ID, "world");
     await h.renderer.flushNow(JOB_ID);
 
-    const edits = outbox
-      .listPending(10)
-      .filter((r) => r.kind === "continuation");
+    const edits = outbox.listPending(10).filter((r) => r.kind === "continuation");
     expect(edits).toHaveLength(1);
-    const payload = JSON.parse(edits[0]!.payloadJson) as {
+    assert.ok(edits[0]);
+    const payload = JSON.parse(edits[0].payloadJson) as {
       refKind: string;
       targetMessageId: string;
       text: string;
@@ -342,19 +341,14 @@ describe("ReplyRenderer — coalescing and continuation", () => {
       lane: "mutate",
     });
     const outbox = createOutboxRepo(h.db);
-    h.outboxService.markSent(
-      outbox.listPending(10)[0]!.id,
-      { discordMessageId: "M-1" },
-    );
+    const initial = outbox.listPending(10)[0];
+    assert.ok(initial);
+    h.outboxService.markSent(initial.id, { discordMessageId: "M-1" });
     h.renderer.appendTextDelta(JOB_ID, "x ".repeat(200));
     await h.renderer.flushNow(JOB_ID);
 
-    const rows = outbox
-      .listPending(10)
-      .filter((r) => r.kind === "continuation");
-    const refKinds = rows.map(
-      (r) => (JSON.parse(r.payloadJson) as { refKind: string }).refKind,
-    );
+    const rows = outbox.listPending(10).filter((r) => r.kind === "continuation");
+    const refKinds = rows.map((r) => (JSON.parse(r.payloadJson) as { refKind: string }).refKind);
     expect(refKinds).toContain("edit_finalize_primary");
     expect(refKinds).toContain("send_continuation");
   });
@@ -378,10 +372,9 @@ describe("ReplyRenderer — edit failure fallback", () => {
       lane: "mutate",
     });
     const outbox = createOutboxRepo(h.db);
-    h.outboxService.markSent(
-      outbox.listPending(10)[0]!.id,
-      { discordMessageId: "M-1" },
-    );
+    const initial = outbox.listPending(10)[0];
+    assert.ok(initial);
+    h.outboxService.markSent(initial.id, { discordMessageId: "M-1" });
     h.renderer.notifyEditFailed(JOB_ID, "edit_too_old");
     const rows = outbox.listPending(10);
     const fallback = rows.find((r) => {

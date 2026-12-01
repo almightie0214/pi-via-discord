@@ -2,7 +2,6 @@ import { mkdtemp, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import path from "node:path";
 import { setTimeout as sleep } from "node:timers/promises";
-import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import type { Config } from "@pi-via-discord/config";
 import { createNoopLogger } from "@pi-via-discord/observability";
 import {
@@ -12,6 +11,7 @@ import {
   openDatabase,
   runMigrations,
 } from "@pi-via-discord/storage";
+import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import {
   AlreadyPaired,
   InvalidGuildId,
@@ -109,9 +109,7 @@ describe("PairingService — owner setup", () => {
       logger: createNoopLogger(),
     });
     svc.setOwner("222222222222222222", "config", TEST_AUDIT);
-    expect(() =>
-      svc.setOwner("333333333333333333", "cli_set", TEST_AUDIT),
-    ).toThrow(AlreadyPaired);
+    expect(() => svc.setOwner("333333333333333333", "cli_set", TEST_AUDIT)).toThrow(AlreadyPaired);
   });
 
   it("forceSetOwner overrides existing owner", () => {
@@ -132,9 +130,7 @@ describe("PairingService — owner setup", () => {
       config: makeConfig(),
       logger: createNoopLogger(),
     });
-    expect(() => svc.setOwner("not-a-snowflake", "config", TEST_AUDIT)).toThrow(
-      InvalidUserId,
-    );
+    expect(() => svc.setOwner("not-a-snowflake", "config", TEST_AUDIT)).toThrow(InvalidUserId);
   });
 });
 
@@ -334,12 +330,7 @@ describe("PairingService — authorize", () => {
     });
     svc.setOwner("222222222222222222", "config", TEST_AUDIT);
     svc.allowGuild("555555555555555555", TEST_AUDIT);
-    svc.addCollaborator(
-      "333333333333333333",
-      "contributor",
-      "alice",
-      TEST_AUDIT,
-    );
+    svc.addCollaborator("333333333333333333", "contributor", "alice", TEST_AUDIT);
     const r = svc.authorize("333333333333333333", "555555555555555555");
     expect(r).toEqual({ authorized: true, role: "contributor" });
   });
@@ -403,9 +394,7 @@ describe("PairingService — guild whitelist + collaborators", () => {
       config: makeConfig(),
       logger: createNoopLogger(),
     });
-    expect(() => svc.allowGuild("not-a-snowflake", TEST_AUDIT)).toThrow(
-      InvalidGuildId,
-    );
+    expect(() => svc.allowGuild("not-a-snowflake", TEST_AUDIT)).toThrow(InvalidGuildId);
   });
 
   it("collaborator add → update role → remove flow", () => {
@@ -420,11 +409,7 @@ describe("PairingService — guild whitelist + collaborators", () => {
       yes: true,
       role: "viewer",
     });
-    svc.updateCollaboratorRole(
-      "333333333333333333",
-      "contributor",
-      TEST_AUDIT,
-    );
+    svc.updateCollaboratorRole("333333333333333333", "contributor", TEST_AUDIT);
     expect(svc.isCollaborator("333333333333333333")).toEqual({
       yes: true,
       role: "contributor",

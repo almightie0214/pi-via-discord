@@ -9,9 +9,10 @@ import {
 
 const patterns = compilePatterns(builtinPatterns);
 
+const token = ["MTQ1NjI3NTU0OTcwNDgwMTkx", "GxJ4xL", "fakefakefakefakefakefakefake_X"].join(".");
+
 describe("redactString — critical patterns throw by default", () => {
   it("throws CriticalRedactionBlocked on Discord bot token", () => {
-    const token = ["MTQ1NjI3NTU0OTcwNDgwMTkx", "GxJ4xL", "fakefakefakefakefakefakefake_X"].join(".");
     expect(() => redactString(`token=${token}`, patterns)).toThrow(CriticalRedactionBlocked);
   });
 
@@ -38,7 +39,6 @@ describe("redactString — critical patterns throw by default", () => {
 
 describe("redactStringDetailed — onCritical: 'redact'", () => {
   it("masks Discord token with placeholder and reports a match", () => {
-    const token = ["MTQ1NjI3NTU0OTcwNDgwMTkx", "GxJ4xL", "fakefakefakefakefakefakefake_X"].join(".");
     const result = redactStringDetailed(`token=${token}`, patterns, {
       onCritical: "redact",
     });
