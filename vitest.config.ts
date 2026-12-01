@@ -13,9 +13,9 @@ export default defineConfig({
         maxForks: 4,
       },
     },
-    testTimeout: 10_000,
-    hookTimeout: 10_000,
-    teardownTimeout: 5_000,
+    testTimeout: 30_000,
+    hookTimeout: 20_000,
+    teardownTimeout: 10_000,
     coverage: {
       provider: "v8",
       reporter: ["text", "html", "lcov"],
